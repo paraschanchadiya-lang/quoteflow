@@ -1,0 +1,2626 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QuoteFlow — Client Enquiry & Quote Management</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    /* Custom scrollbar for Kanban board and tables */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+
+    /* Print-specific stylesheet for formal quote generation */
+    @media print {
+      body * {
+        visibility: hidden;
+      }
+      #printable-quote-area,
+      #printable-quote-area * {
+        visibility: visible;
+      }
+      #printable-quote-area {
+        position: fixed;
+        left: 0;
+        top: 0;
+        width: 100%;
+        padding: 0;
+        margin: 0;
+        box-shadow: none !important;
+        border: none !important;
+        background: white !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans antialiased selection:bg-indigo-100 selection:text-indigo-800">
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Top Navigation Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <!-- Brand -->
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-indigo-600 flex items-center justify-center text-white shadow-sm">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          </svg>
+        </div>
+        <div>
+          <span class="text-lg font-bold tracking-tight text-slate-900">QuoteFlow</span>
+          <span class="hidden sm:inline-block ml-2 text-xs font-medium px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100">Enquiry &rarr; Quote CRM</span>
+          <span id="cloud-sync-badge" class="hidden md:inline-flex items-center gap-1.5 ml-1.5 text-[11px] font-medium px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+            <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
+            Connecting Cloud...
+          </span>
+        </div>
+      </div>
+
+      <!-- Primary Header Actions -->
+      <div class="flex items-center gap-2 sm:gap-3">
+        <!-- Currency Selector -->
+        <select id="currency-select" onchange="changeCurrency(this.value)" title="Select Currency" class="px-2.5 py-2 text-xs sm:text-sm font-semibold text-slate-700 bg-slate-50 border border-slate-200 rounded-lg hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition cursor-pointer">
+          <option value="INR" selected>INR (₹)</option>
+          <option value="USD">USD ($)</option>
+          <option value="EUR">EUR (€)</option>
+          <option value="GBP">GBP (£)</option>
+        </select>
+
+        <!-- Import JSON -->
+        <input type="file" id="import-file-input" accept=".json" class="hidden" onchange="importData(event)" />
+        <button onclick="document.getElementById('import-file-input').click()" title="Import Backup JSON" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium text-slate-600 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 hover:text-slate-900 transition">
+          <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+          </svg>
+          <span class="hidden md:inline">Import</span>
+        </button>
+
+        <!-- Export JSON -->
+        <button onclick="exportData()" title="Export Backup JSON" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium text-slate-600 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 hover:text-slate-900 transition">
+          <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          <span class="hidden md:inline">Export</span>
+        </button>
+
+        <!-- Clear All Data -->
+        <button onclick="openClearAllConfirmModal()" title="Clear All Records" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium text-slate-600 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 hover:text-rose-600 transition">
+          <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+          </svg>
+          <span class="hidden lg:inline">Clear All</span>
+        </button>
+
+        <!-- Web Host / Share Link Button -->
+        <button onclick="openHostModal()" title="Get Free Web Link & Sync Info" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-lg hover:bg-indigo-100 transition">
+          <svg class="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9" />
+          </svg>
+          <span class="hidden sm:inline">Publish & Link</span>
+        </button>
+
+        <!-- New Enquiry CTA -->
+        <button onclick="openEnquiryModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-semibold text-white bg-indigo-600 rounded-lg shadow-sm hover:bg-indigo-700 active:bg-indigo-800 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+          </svg>
+          <span>New Enquiry</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- KPI Metrics Dashboard -->
+    <section aria-label="Pipeline Key Metrics" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4" id="kpi-cards">
+      <!-- Populated dynamically via JS -->
+    </section>
+
+    <!-- Toolbar: Search, Filters & View Toggle -->
+    <section class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <!-- Search & Filters -->
+      <div class="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3 flex-1">
+        <!-- Search Input -->
+        <div class="relative flex-1 min-w-[220px] max-w-md">
+          <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0z" />
+          </svg>
+          <input
+            type="text"
+            id="search-input"
+            oninput="handleFilterChange()"
+            placeholder="Search client, company, location, or project..."
+            class="w-full pl-10 pr-4 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition"
+          />
+        </div>
+
+        <!-- Stage Filter -->
+        <select
+          id="filter-stage"
+          onchange="handleFilterChange()"
+          class="px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-slate-700"
+        >
+          <option value="ALL">All Stages</option>
+          <option value="New Enquiry">New Enquiry</option>
+          <option value="Reviewing / Scoping">Reviewing / Scoping</option>
+          <option value="Quote Drafted">Quote Drafted</option>
+          <option value="Quote Sent">Quote Sent</option>
+          <option value="Won">Won</option>
+          <option value="Lost">Lost</option>
+        </select>
+
+        <!-- Priority Filter -->
+        <select
+          id="filter-priority"
+          onchange="handleFilterChange()"
+          class="px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-slate-700"
+        >
+          <option value="ALL">All Priorities</option>
+          <option value="High">High Priority</option>
+          <option value="Medium">Medium Priority</option>
+          <option value="Low">Low Priority</option>
+        </select>
+
+        <!-- Lead Source Filter -->
+        <select
+          id="filter-source"
+          onchange="handleFilterChange()"
+          class="px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 text-slate-700"
+        >
+          <option value="ALL">All Sources</option>
+          <option value="Direct Call">Direct Call</option>
+          <option value="WhatsApp">WhatsApp</option>
+          <option value="Email / Website">Email / Website</option>
+          <option value="Client Referral">Client Referral</option>
+          <option value="Tender / Portal">Tender / Portal</option>
+          <option value="Walk-In / Site">Walk-In / Site</option>
+        </select>
+      </div>
+
+      <!-- View Switcher (Kanban vs Table) -->
+      <div class="flex items-center justify-between sm:justify-end gap-3">
+        <span id="results-count" class="text-xs font-medium text-slate-500">0 records</span>
+        <div class="inline-flex rounded-lg bg-slate-100 p-1 border border-slate-200">
+          <button
+            id="btn-view-kanban"
+            onclick="setViewMode('kanban')"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md bg-white text-indigo-600 shadow-sm transition"
+          >
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7m0 10a2 2 0 002 2h2a2 2 0 002-2V7a2 2 0 00-2-2h-2a2 2 0 00-2 2" />
+            </svg>
+            Board
+          </button>
+          <button
+            id="btn-view-table"
+            onclick="setViewMode('table')"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900 transition"
+          >
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 10h16M4 14h16M4 18h16" />
+            </svg>
+            Table
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Pipeline Workspace Container (Kanban or Table) -->
+    <section id="pipeline-container" class="min-h-[420px]">
+      <!-- Rendered dynamically -->
+    </section>
+
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 1: ENHANCED ENQUIRY INTAKE / EDIT MODAL                         -->
+  <!-- ===================================================================== -->
+  <div id="enquiry-modal" class="fixed inset-0 z-40 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-3xl overflow-hidden my-auto">
+      <!-- Modal Header -->
+      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
+            </svg>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 id="enquiry-modal-title" class="text-lg font-bold text-slate-900">New Client Enquiry</h2>
+              <span id="eq-preview-id-badge" class="text-xs font-mono font-semibold px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200">ENQ-101</span>
+            </div>
+            <p class="text-xs text-slate-500">Log client contact details, lead source, scope of work, and quote submission timeline.</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeEnquiryModal()" class="p-2 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-200/60 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="enquiry-form" onsubmit="saveEnquiry(event)" class="p-6 space-y-6 max-h-[82vh] overflow-y-auto">
+        <input type="hidden" id="enquiry-id" />
+
+        <!-- SECTION A: CLIENT & ORGANIZATION DETAILS -->
+        <div class="space-y-4">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-indigo-600 flex items-center gap-1.5">
+              <span class="w-5 h-5 rounded-full bg-indigo-50 text-indigo-700 inline-flex items-center justify-center text-[11px]">1</span>
+              Client & Organization Information
+            </h3>
+            <span class="text-[11px] text-slate-400">* Required fields</span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Client Contact Name *</label>
+              <input type="text" id="eq-clientName" required placeholder="e.g. Rajesh Patel" class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Company / Firm Name *</label>
+              <input type="text" id="eq-company" required placeholder="e.g. Sterling Infra Projects Pvt. Ltd." class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Phone / WhatsApp *</label>
+              <input type="tel" id="eq-phone" required placeholder="+91 98250 12345" class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Email Address</label>
+              <input type="email" id="eq-email" placeholder="rajesh@sterlinginfra.in" class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Client GSTIN / Tax ID</label>
+              <input type="text" id="eq-clientGstin" placeholder="e.g. 24AABCS1429B1Z5" class="w-full px-3.5 py-2 text-sm font-mono uppercase border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Enquiry Source</label>
+              <select id="eq-leadSource" class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-white">
+                <option value="Direct Call">Direct Call</option>
+                <option value="WhatsApp">WhatsApp</option>
+                <option value="Email / Website" selected>Email / Website</option>
+                <option value="Client Referral">Client Referral</option>
+                <option value="Tender / Portal">Tender / Portal</option>
+                <option value="Walk-In / Site">Walk-In / Site</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Enquiry Received Date</label>
+              <input type="date" id="eq-enquiryDate" class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Client City / Office</label>
+              <input type="text" id="eq-clientCity" placeholder="e.g. Ahmedabad" class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500" />
+            </div>
+          </div>
+        </div>
+
+        <!-- SECTION B: PROJECT SCOPE & REQUIREMENTS -->
+        <div class="space-y-4">
+          <div class="border-b border-slate-100 pb-2">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-indigo-600 flex items-center gap-1.5">
+              <span class="w-5 h-5 rounded-full bg-indigo-50 text-indigo-700 inline-flex items-center justify-center text-[11px]">2</span>
+              Requirement & Scope Details
+            </h3>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Project Name *</label>
+              <input type="text" id="eq-projectTitle" required placeholder="e.g. Shivalik Skyview Residential Towers" class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Project Location *</label>
+              <input type="text" id="eq-location" required placeholder="e.g. Shela, SG Highway, Ahmedabad" class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">No. of Buildings</label>
+              <input type="number" id="eq-numBuildings" min="1" step="1" placeholder="e.g. 4" class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Structure</label>
+              <input type="text" id="eq-structure" list="structure-suggestions" placeholder="e.g. 2B + G + 14 Floors" class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500" />
+              <datalist id="structure-suggestions">
+                <option value="G + 1"></option>
+                <option value="G + 2"></option>
+                <option value="G + 4"></option>
+                <option value="B + G + 7"></option>
+                <option value="2B + G + 14"></option>
+                <option value="Industrial Shed / PEB"></option>
+              </datalist>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Scope Type</label>
+              <select id="eq-scopeType" class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-white font-medium text-slate-800">
+                <option value="Labour">Labour</option>
+                <option value="With Material">With Material</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Work Scope Checkboxes -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-2">Work Scope (Select all applicable)</label>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <label class="flex items-center gap-2.5 p-2.5 rounded-lg border border-slate-200 bg-slate-50/70 hover:bg-indigo-50/50 hover:border-indigo-300 cursor-pointer transition select-none">
+                <input type="checkbox" name="eq-workScope" value="RCC" class="w-4 h-4 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500" />
+                <span class="text-sm font-medium text-slate-800">RCC</span>
+              </label>
+              <label class="flex items-center gap-2.5 p-2.5 rounded-lg border border-slate-200 bg-slate-50/70 hover:bg-indigo-50/50 hover:border-indigo-300 cursor-pointer transition select-none">
+                <input type="checkbox" name="eq-workScope" value="Masonry" class="w-4 h-4 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500" />
+                <span class="text-sm font-medium text-slate-800">Masonry</span>
+              </label>
+              <label class="flex items-center gap-2.5 p-2.5 rounded-lg border border-slate-200 bg-slate-50/70 hover:bg-indigo-50/50 hover:border-indigo-300 cursor-pointer transition select-none">
+                <input type="checkbox" name="eq-workScope" value="Plaster" class="w-4 h-4 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500" />
+                <span class="text-sm font-medium text-slate-800">Plaster</span>
+              </label>
+              <label class="flex items-center gap-2.5 p-2.5 rounded-lg border border-slate-200 bg-slate-50/70 hover:bg-indigo-50/50 hover:border-indigo-300 cursor-pointer transition select-none">
+                <input type="checkbox" name="eq-workScope" value="All Labour" class="w-4 h-4 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500" />
+                <span class="text-sm font-medium text-slate-800">All Labour</span>
+              </label>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Additional Specifications / Notes</label>
+            <textarea id="eq-description" rows="2" placeholder="Mention built-up area (Sq.ft), concrete grade, shuttering type, or special site notes..." class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"></textarea>
+          </div>
+        </div>
+
+        <!-- SECTION C: COMMERCIALS, TIMELINE & ASSIGNMENT -->
+        <div class="space-y-4">
+          <div class="border-b border-slate-100 pb-2">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-indigo-600 flex items-center gap-1.5">
+              <span class="w-5 h-5 rounded-full bg-indigo-50 text-indigo-700 inline-flex items-center justify-center text-[11px]">3</span>
+              Budget, Deadlines & Tracking
+            </h3>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1" id="eq-budget-label">Estimated Value (₹)</label>
+              <input type="number" id="eq-estimatedBudget" min="0" step="100" placeholder="250000" class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Quote Submission Deadline</label>
+              <input type="date" id="eq-deadline" class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Next Follow-Up Date</label>
+              <input type="date" id="eq-nextFollowUp" class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Priority Level</label>
+              <select id="eq-priority" class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-white">
+                <option value="High">High Priority</option>
+                <option value="Medium" selected>Medium Priority</option>
+                <option value="Low">Low Priority</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Assigned Estimator / Owner</label>
+              <input type="text" id="eq-assignedTo" placeholder="e.g. Er. Paras" class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Current Status</label>
+              <select id="eq-currentStatus" class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-white font-medium text-slate-800">
+                <option value="Draft" selected>Draft</option>
+                <option value="Costing">Costing</option>
+                <option value="Verify">Verify</option>
+                <option value="Quote">Quote</option>
+                <option value="Final">Final</option>
+                <option value="Rejected">Rejected</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div id="eq-stage-wrapper">
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Initial Pipeline Stage</label>
+              <select id="eq-stage" class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 bg-white">
+                <option value="New Enquiry">New Enquiry</option>
+                <option value="Reviewing / Scoping">Reviewing / Scoping</option>
+                <option value="Quote Drafted">Quote Drafted</option>
+                <option value="Quote Sent">Quote Sent</option>
+                <option value="Won">Won</option>
+                <option value="Lost">Lost</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Modal Footer Actions -->
+        <div class="pt-4 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
+          <button type="button" onclick="closeEnquiryModal()" class="px-4 py-2 text-sm font-medium text-slate-600 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition">Cancel</button>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button type="submit" onclick="setEnquirySubmitAction('save')" class="px-4 py-2 text-sm font-semibold text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-lg hover:bg-indigo-100 transition">
+              Save Enquiry
+            </button>
+            <button type="submit" onclick="setEnquirySubmitAction('save_and_quote')" class="inline-flex items-center gap-1.5 px-5 py-2 text-sm font-semibold text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 shadow-sm transition">
+              <span>Save & Build Quote</span>
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13 7l5 5m0 0l-5 5m5-5H6" />
+              </svg>
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 2: ENQUIRY DETAIL & ACTIVITY DRAWER / MODAL                     -->
+  <!-- ===================================================================== -->
+  <div id="detail-modal" class="fixed inset-0 z-40 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-end">
+    <div class="bg-white w-full max-w-2xl h-full shadow-2xl border-l border-slate-200 flex flex-col overflow-hidden">
+      <!-- Drawer Header -->
+      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <div class="flex flex-wrap items-center gap-2">
+          <span id="detail-id-badge" class="text-xs font-mono font-semibold px-2 py-0.5 rounded bg-slate-200 text-slate-700">ENQ-001</span>
+          <span id="detail-priority-badge"></span>
+          <span id="detail-source-badge" class="text-xs font-medium px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100">Website</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="detail-edit-btn" class="px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition">Edit Info</button>
+          <button onclick="closeDetailModal()" class="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-200/60 transition">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Drawer Body -->
+      <div class="flex-1 overflow-y-auto p-6 space-y-6">
+        <!-- Title & Client Info -->
+        <div>
+          <div class="flex flex-wrap items-center gap-2 text-xs font-medium text-slate-500 mb-1">
+            <span id="detail-scope-type-badge" class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 font-semibold border border-indigo-100">Labour</span>
+            <span id="detail-structure-wrap" class="hidden">&bull; Structure: <strong id="detail-structure" class="text-slate-700"></strong></span>
+            <span id="detail-buildings-wrap" class="hidden">&bull; <strong id="detail-buildings" class="text-slate-700"></strong> Bldg(s)</span>
+            <span id="detail-location-wrap" class="hidden">&bull; &#128205; <span id="detail-location">Location</span></span>
+          </div>
+          <h2 id="detail-title" class="text-xl font-bold text-slate-900">Project Title</h2>
+          <div id="detail-work-scope-pills" class="mt-2 flex flex-wrap gap-1.5">
+            <!-- Work Scope Pills populated dynamically -->
+          </div>
+          <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-600">
+            <span class="font-medium text-slate-800" id="detail-client">Client Name</span>
+            <span>&bull;</span>
+            <span id="detail-company">Company</span>
+            <span id="detail-email-wrap">&bull; <a id="detail-email" href="#" class="text-indigo-600 hover:underline">email@example.com</a></span>
+            <span id="detail-phone-wrap" class="hidden sm:inline">&bull; <span id="detail-phone"></span></span>
+          </div>
+          <div id="detail-meta-strip" class="mt-2.5 flex flex-wrap items-center gap-3 text-xs text-slate-500">
+            <!-- Populated dynamically with GSTIN, Owner, Enquiry Date, Next Follow-up -->
+          </div>
+        </div>
+
+        <!-- Stage & Quote Quick Action Bar -->
+        <div class="p-4 rounded-xl bg-indigo-50/60 border border-indigo-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div class="flex flex-wrap items-center gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-indigo-950 uppercase tracking-wider mb-1">Current Status</label>
+              <select id="detail-status-select" onchange="handleDetailStatusChange(this.value)" class="px-3 py-1.5 text-sm font-semibold bg-white border border-indigo-200 rounded-lg text-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <option value="Draft">Draft</option>
+                <option value="Costing">Costing</option>
+                <option value="Verify">Verify</option>
+                <option value="Quote">Quote</option>
+                <option value="Final">Final</option>
+                <option value="Rejected">Rejected</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-indigo-950 uppercase tracking-wider mb-1">Pipeline Stage</label>
+              <select id="detail-stage-select" onchange="handleDetailStageChange(this.value)" class="px-3 py-1.5 text-sm font-medium bg-white border border-indigo-200 rounded-lg text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <option value="New Enquiry">New Enquiry</option>
+                <option value="Reviewing / Scoping">Reviewing / Scoping</option>
+                <option value="Quote Drafted">Quote Drafted</option>
+                <option value="Quote Sent">Quote Sent</option>
+                <option value="Won">Won</option>
+                <option value="Lost">Lost</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <button id="detail-quote-btn" class="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-white bg-indigo-600 rounded-lg shadow-sm hover:bg-indigo-700 transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+              </svg>
+              <span id="detail-quote-btn-text">Build Quote</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Key Numbers Grid -->
+        <div class="grid grid-cols-3 gap-3">
+          <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50">
+            <span class="text-xs text-slate-500 block">Est. Client Budget</span>
+            <span id="detail-budget" class="text-base font-bold text-slate-900 mt-0.5 block">₹0</span>
+          </div>
+          <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50">
+            <span class="text-xs text-slate-500 block">Quoted Value</span>
+            <span id="detail-quoted-val" class="text-base font-bold text-indigo-600 mt-0.5 block">Not Quoted</span>
+          </div>
+          <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50">
+            <span class="text-xs text-slate-500 block">Quote Deadline</span>
+            <span id="detail-deadline" class="text-base font-bold text-slate-900 mt-0.5 block">TBD</span>
+          </div>
+        </div>
+
+        <!-- Requirements Description -->
+        <div>
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2">Requirements & Scope</h3>
+          <div id="detail-description" class="p-4 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-700 leading-relaxed whitespace-pre-line"></div>
+        </div>
+
+        <!-- Activity & Follow-up Notes Log -->
+        <div>
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-3">Activity & Follow-up Log</h3>
+          <form onsubmit="addActivityNote(event)" class="flex flex-col sm:flex-row gap-2 mb-4">
+            <select id="new-note-type" class="px-3 py-2 text-xs font-semibold bg-slate-50 border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:border-indigo-500">
+              <option value="Note">Note</option>
+              <option value="Call">Call</option>
+              <option value="Email">Email</option>
+              <option value="Site Visit">Site Visit</option>
+              <option value="Revision">Revision</option>
+            </select>
+            <input
+              type="text"
+              id="new-note-input"
+              required
+              placeholder="Log a call summary, site visit note, or follow-up..."
+              class="flex-1 px-3.5 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+            />
+            <button type="submit" class="px-4 py-2 text-sm font-semibold text-white bg-slate-800 rounded-lg hover:bg-slate-900 transition shrink-0">Log Activity</button>
+          </form>
+
+          <div id="detail-activity-list" class="space-y-3 border-l-2 border-slate-200 ml-2 pl-4">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Drawer Footer -->
+      <div class="px-6 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
+        <button id="detail-delete-btn" class="text-xs font-medium text-rose-600 hover:text-rose-700 hover:underline">Delete Enquiry</button>
+        <span id="detail-created-at" class="text-xs text-slate-400">Created on ...</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 3: QUOTE BUILDER & CALCULATOR + FORMAL PREVIEW                  -->
+  <!-- ===================================================================== -->
+  <div id="quote-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-5xl overflow-hidden my-auto flex flex-col max-h-[94vh]">
+      <!-- Modal Top Header -->
+      <div class="px-6 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-slate-50 no-print">
+        <div class="flex items-center gap-3">
+          <div class="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold text-sm">Q</div>
+          <div>
+            <h2 class="text-base sm:text-lg font-bold text-slate-900" id="quote-modal-heading">Quote Builder</h2>
+            <p class="text-xs text-slate-500" id="quote-modal-subheading">Client & Project</p>
+          </div>
+        </div>
+
+        <!-- Mode Switcher (Edit Builder vs Formal Document Preview) -->
+        <div class="flex items-center gap-2">
+          <div class="inline-flex rounded-lg bg-slate-200/70 p-1">
+            <button id="tab-quote-edit" onclick="switchQuoteTab('edit')" class="px-3 py-1.5 text-xs font-semibold rounded-md bg-white text-indigo-600 shadow-xs transition">1. Line Items & Calculator</button>
+            <button id="tab-quote-preview" onclick="switchQuoteTab('preview')" class="px-3 py-1.5 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900 transition">2. Formal Quote Preview</button>
+          </div>
+          <button onclick="closeQuoteModal()" class="p-2 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-200/60 transition ml-1">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- TAB 1: QUOTE BUILDER & CALCULATOR -->
+      <div id="quote-edit-pane" class="p-6 overflow-y-auto space-y-6 flex-1">
+        <!-- Quote Metadata -->
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Quote Reference #</label>
+            <input type="text" id="qb-quoteNumber" class="w-full px-3 py-1.5 text-sm font-mono bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Quote Date</label>
+            <input type="date" id="qb-quoteDate" class="w-full px-3 py-1.5 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Valid Until Date</label>
+            <input type="date" id="qb-validUntil" class="w-full px-3 py-1.5 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-indigo-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Payment Terms</label>
+            <select id="qb-paymentTerms" class="w-full px-3 py-1.5 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:border-indigo-500">
+              <option value="50% Advance, 50% Upon Completion">50% Advance, 50% Upon Completion</option>
+              <option value="Net 15 Days">Net 15 Days</option>
+              <option value="Net 30 Days">Net 30 Days</option>
+              <option value="100% Due on Receipt">100% Due on Receipt</option>
+              <option value="30% Advance, 40% Milestone, 30% Delivery">30% Advance, 40% Milestone, 30% Delivery</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Line Items Table -->
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <h3 class="text-sm font-bold text-slate-800">Itemized Deliverables & Pricing</h3>
+            <button type="button" onclick="addQuoteLineItem()" class="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:text-indigo-700 bg-indigo-50 hover:bg-indigo-100 px-3 py-1.5 rounded-lg transition">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+              </svg>
+              Add Row
+            </button>
+          </div>
+
+          <div class="border border-slate-200 rounded-xl overflow-x-auto">
+            <table class="w-full text-left border-collapse min-w-[640px]">
+              <thead>
+                <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase tracking-wider">
+                  <th class="py-2.5 px-3">Item / Work Description</th>
+                  <th class="py-2.5 px-3 w-28">Unit</th>
+                  <th class="py-2.5 px-3 w-24 text-right">Qty</th>
+                  <th class="py-2.5 px-3 w-32 text-right" id="qb-rate-header">Rate (₹)</th>
+                  <th class="py-2.5 px-3 w-32 text-right">Amount</th>
+                  <th class="py-2.5 px-2 w-10"></th>
+                </tr>
+              </thead>
+              <tbody id="qb-line-items" class="divide-y divide-slate-100 text-sm">
+                <!-- Line items rendered dynamically -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Notes & Calculator Summary -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <div class="lg:col-span-7">
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Scope Notes / Exclusions / Terms & Conditions</label>
+            <textarea id="qb-notes" rows="4" placeholder="Add any assumptions, revision limits, GST terms, or special conditions..." class="w-full px-3.5 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"></textarea>
+          </div>
+
+          <div class="lg:col-span-5 bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
+            <div class="flex justify-between text-sm text-slate-600">
+              <span>Subtotal</span>
+              <span id="qb-subtotal" class="font-semibold text-slate-900">₹0.00</span>
+            </div>
+
+            <!-- Discount Control -->
+            <div class="flex items-center justify-between gap-2 text-sm">
+              <div class="flex items-center gap-1.5">
+                <span class="text-slate-600">Discount</span>
+                <select id="qb-discountType" onchange="recalculateQuote()" class="text-xs border border-slate-200 rounded px-1.5 py-0.5 bg-white">
+                  <option value="percent">%</option>
+                  <option value="fixed" id="qb-discount-fixed-opt">₹</option>
+                </select>
+              </div>
+              <input type="number" id="qb-discountValue" min="0" step="0.01" value="0" oninput="recalculateQuote()" class="w-24 text-right px-2 py-1 text-sm bg-white border border-slate-200 rounded-lg" />
+            </div>
+
+            <!-- Tax / GST Control -->
+            <div class="flex items-center justify-between gap-2 text-sm">
+              <span class="text-slate-600">Tax / GST (%)</span>
+              <input type="number" id="qb-taxRate" min="0" max="100" step="0.1" value="18" oninput="recalculateQuote()" class="w-24 text-right px-2 py-1 text-sm bg-white border border-slate-200 rounded-lg" />
+            </div>
+
+            <div class="pt-3 border-t border-slate-200 flex justify-between items-center">
+              <span class="text-base font-bold text-slate-900">Grand Total</span>
+              <span id="qb-grandTotal" class="text-xl font-bold text-indigo-600">₹0.00</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: FORMAL PRINTABLE QUOTE PREVIEW -->
+      <div id="quote-preview-pane" class="hidden p-4 sm:p-8 overflow-y-auto bg-slate-100 flex-1 space-y-4">
+        <!-- Editable Company Profile Bar (Hidden on Print) -->
+        <div class="max-w-3xl mx-auto bg-white p-4 rounded-xl border border-slate-200 shadow-xs no-print">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Your Company Header Settings (Saved Automatically)</span>
+            <span class="text-[11px] text-indigo-600 font-medium">Updates live on document below</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <input type="text" id="comp-name-input" oninput="updateCompanyProfile()" placeholder="Your Company Name" class="px-3 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:border-indigo-500" />
+            <input type="text" id="comp-address-input" oninput="updateCompanyProfile()" placeholder="Office Address / GSTIN" class="px-3 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:border-indigo-500" />
+            <input type="text" id="comp-contact-input" oninput="updateCompanyProfile()" placeholder="Email & Phone" class="px-3 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:border-indigo-500" />
+          </div>
+        </div>
+
+        <div id="printable-quote-area" class="max-w-3xl mx-auto bg-white p-8 sm:p-10 rounded-xl shadow-sm border border-slate-200 space-y-8">
+          <!-- Formal Quote Header -->
+          <div class="flex flex-col sm:flex-row justify-between items-start gap-6 border-b border-slate-200 pb-6">
+            <div>
+              <div class="flex items-center gap-2 text-indigo-600 font-bold text-xl tracking-tight">
+                <svg class="w-6 h-6 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                </svg>
+                <span id="prev-compName">QuoteFlow Solutions Pvt. Ltd.</span>
+              </div>
+              <p class="text-xs text-slate-600 mt-1" id="prev-compAddress">402 Titanium Square, SG Highway, Ahmedabad &bull; GSTIN: 24AABCQ1234F1Z5</p>
+              <p class="text-xs text-slate-500 mt-0.5" id="prev-compContact">quotes@quoteflow.in &bull; +91 79 4000 8800</p>
+            </div>
+            <div class="sm:text-right shrink-0">
+              <h1 class="text-2xl font-bold text-slate-900 uppercase tracking-wide">Quotation</h1>
+              <p class="text-sm font-mono font-semibold text-indigo-600 mt-1" id="prev-quoteNumber">QT-2026-001</p>
+              <p class="text-xs text-slate-500 mt-1">Quote Date: <span id="prev-issueDate" class="font-medium text-slate-700"></span></p>
+              <p class="text-xs text-slate-500">Valid Until: <span id="prev-validUntil" class="font-medium text-slate-700"></span></p>
+            </div>
+          </div>
+
+          <!-- Prepared For & Project Details -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+            <div>
+              <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Prepared For</h4>
+              <p class="text-sm font-bold text-slate-900" id="prev-clientName">Client Name</p>
+              <p class="text-sm text-slate-700" id="prev-company">Company Name</p>
+              <p class="text-xs text-slate-500 mt-0.5" id="prev-clientEmail">client@company.com</p>
+              <p class="text-xs text-slate-500 mt-0.5 hidden" id="prev-clientGstinWrap">GSTIN: <span id="prev-clientGstin" class="font-mono"></span></p>
+            </div>
+            <div>
+              <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Project Reference</h4>
+              <p class="text-sm font-bold text-slate-900" id="prev-projectTitle">Project Title</p>
+              <p class="text-xs text-slate-600 mt-0.5 hidden" id="prev-projectSpecs"></p>
+              <p class="text-xs text-slate-600 mt-1">Payment Terms: <span id="prev-paymentTerms" class="font-medium text-slate-800"></span></p>
+            </div>
+          </div>
+
+          <!-- Formal Line Items Table -->
+          <div class="border border-slate-200 rounded-lg overflow-hidden">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-slate-800 text-white text-xs uppercase tracking-wider">
+                  <th class="py-3 px-4">Item / Work Description</th>
+                  <th class="py-3 px-3 text-center w-20">Unit</th>
+                  <th class="py-3 px-3 text-right w-16">Qty</th>
+                  <th class="py-3 px-4 text-right w-28">Rate</th>
+                  <th class="py-3 px-4 text-right w-32">Amount</th>
+                </tr>
+              </thead>
+              <tbody id="prev-line-items" class="divide-y divide-slate-200 text-sm">
+                <!-- Rendered dynamically -->
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Totals Block -->
+          <div class="flex flex-col sm:flex-row justify-between gap-6 pt-2">
+            <div class="sm:w-1/2">
+              <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Terms & Conditions</h4>
+              <p id="prev-notes" class="text-xs text-slate-600 leading-relaxed whitespace-pre-line">Standard terms apply.</p>
+            </div>
+            <div class="sm:w-64 space-y-2 text-sm">
+              <div class="flex justify-between text-slate-600">
+                <span>Subtotal:</span>
+                <span id="prev-subtotal" class="font-medium text-slate-900">₹0.00</span>
+              </div>
+              <div id="prev-discount-row" class="flex justify-between text-emerald-600">
+                <span>Discount:</span>
+                <span id="prev-discount">-₹0.00</span>
+              </div>
+              <div id="prev-tax-row" class="flex justify-between text-slate-600">
+                <span id="prev-tax-label">Tax / GST (18%):</span>
+                <span id="prev-tax">₹0.00</span>
+              </div>
+              <div class="flex justify-between text-base font-bold text-slate-900 pt-2 border-t-2 border-slate-800">
+                <span>Total Due:</span>
+                <span id="prev-grandTotal" class="text-indigo-600">₹0.00</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Signature Acceptance Line -->
+          <div class="pt-8 border-t border-slate-200 grid grid-cols-2 gap-8 text-xs text-slate-500">
+            <div>
+              <div class="border-b border-slate-300 h-10 mb-2"></div>
+              <p>Authorized Signatory (<span id="prev-sign-company">QuoteFlow Solutions</span>)</p>
+            </div>
+            <div>
+              <div class="border-b border-slate-300 h-10 mb-2"></div>
+              <p>Client Acceptance Signature & Date</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Modal Footer Actions -->
+      <div class="px-6 py-4 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-3 no-print">
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="printQuoteDocument()" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-100 transition">
+            <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+            </svg>
+            Print / Save PDF
+          </button>
+          <button type="button" onclick="copyQuoteSummary()" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-100 transition">
+            <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+            </svg>
+            Copy Summary
+          </button>
+        </div>
+
+        <div class="flex items-center gap-2.5">
+          <button type="button" onclick="saveQuoteData('Quote Drafted')" class="px-4 py-2 text-xs sm:text-sm font-semibold text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-lg hover:bg-indigo-100 transition">
+            Save as Draft
+          </button>
+          <button type="button" onclick="saveQuoteData('Quote Sent')" class="px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-indigo-600 rounded-lg shadow-sm hover:bg-indigo-700 transition">
+            Save & Mark Quote Sent
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 4: CUSTOM CONFIRMATION DIALOG (Replaces browser confirm())      -->
+  <!-- ===================================================================== -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-md w-full p-6 space-y-4">
+      <h3 id="confirm-title" class="text-lg font-bold text-slate-900">Confirm Action</h3>
+      <p id="confirm-message" class="text-sm text-slate-600">Are you sure you want to proceed?</p>
+      <div class="pt-2 flex items-center justify-end gap-3">
+        <button type="button" onclick="closeConfirmModal()" class="px-4 py-2 text-sm font-medium text-slate-600 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition">Cancel</button>
+        <button type="button" id="confirm-execute-btn" class="px-4 py-2 text-sm font-semibold text-white bg-rose-600 rounded-lg hover:bg-rose-700 transition">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 5: FREE WEB DOMAIN & CLOUD DATABASE GUIDE                       -->
+  <!-- ===================================================================== -->
+  <div id="host-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-2xl w-full overflow-hidden my-auto">
+      <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <div>
+          <h3 class="text-lg font-bold text-slate-900">Live Cloud Database & Free Web Domain</h3>
+          <p class="text-xs text-slate-500">Access your QuoteFlow CRM from anywhere on mobile or desktop.</p>
+        </div>
+        <button onclick="closeHostModal()" class="p-2 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-200/60 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="p-6 space-y-5 text-sm text-slate-700">
+        <!-- Cloud Database Status -->
+        <div class="p-4 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wider text-emerald-800">1. Cloud Database Connected (quoteflow-173bd)</span>
+            <span id="host-db-status" class="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">Active & Syncing</span>
+          </div>
+          <p class="text-xs text-emerald-900">Your enquiries, quotes, and company profile are wired directly to your <strong>quoteflow-173bd</strong> Firestore database.</p>
+          <div class="pt-1 flex flex-col sm:flex-row sm:items-center gap-2">
+            <span class="text-xs font-semibold text-slate-700 shrink-0">Workspace ID:</span>
+            <code id="host-workspace-id" class="text-xs font-mono bg-white px-2.5 py-1 rounded border border-emerald-200 text-slate-800 break-all flex-1">quoteflow-173bd</code>
+            <button type="button" onclick="copyWorkspaceId()" class="px-3 py-1 text-xs font-semibold text-emerald-800 bg-white border border-emerald-300 rounded-lg hover:bg-emerald-100 transition shrink-0">Copy ID</button>
+          </div>
+        </div>
+
+        <!-- Free Domain Instructions -->
+        <div class="space-y-3">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">2. Get Your Free Permanent Subdomain (.netlify.app / .pages.dev / .vercel.app)</h4>
+          <p class="text-xs text-slate-600 leading-relaxed">Because QuoteFlow is built as a self-contained single-file web app, you can publish it to a free HTTPS domain in under 30 seconds without servers or build tools:</p>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50 space-y-1.5">
+              <div class="font-bold text-slate-900 text-xs">Option A: Netlify Drop (Fastest, No Git)</div>
+              <ol class="text-xs text-slate-600 list-decimal ml-4 space-y-1">
+                <li>Click <strong>Download index.html for Free Hosting</strong> below.</li>
+                <li>Place <code class="font-mono text-indigo-600">index.html</code> inside a new folder.</li>
+                <li>Drag that folder onto <strong>app.netlify.com/drop</strong> to get a free <code class="font-mono">https://your-name.netlify.app</code> link.</li>
+              </ol>
+            </div>
+
+            <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50 space-y-1.5">
+              <div class="font-bold text-slate-900 text-xs">Option B: GitHub Pages / Cloudflare Pages</div>
+              <ol class="text-xs text-slate-600 list-decimal ml-4 space-y-1">
+                <li>Download <code class="font-mono text-indigo-600">index.html</code> and upload to a GitHub repository.</li>
+                <li>Enable <strong>Pages</strong> in repository Settings (or connect to Cloudflare Pages).</li>
+                <li>Test anywhere via <code class="font-mono">https://username.github.io/quoteflow</code>.</li>
+              </ol>
+            </div>
+          </div>
+        </div>
+
+        <div class="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+          <button type="button" onclick="downloadStandaloneHTML()" class="inline-flex items-center gap-2 px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-indigo-600 rounded-lg shadow-sm hover:bg-indigo-700 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            Download index.html for Free Hosting
+          </button>
+          <button type="button" onclick="closeHostModal()" class="px-4 py-2 text-xs sm:text-sm font-medium text-slate-600 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- APPLICATION LOGIC & CLOUD DATABASE SYNC                               -->
+  <!-- ===================================================================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import {
+      getFirestore,
+      doc,
+      setDoc,
+      deleteDoc,
+      onSnapshot,
+      collection
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // Pipeline Stage Definitions & Styling Metadata
+    const STAGES = [
+      'New Enquiry',
+      'Reviewing / Scoping',
+      'Quote Drafted',
+      'Quote Sent',
+      'Won',
+      'Lost'
+    ];
+
+    const STAGE_STYLES = {
+      'New Enquiry': { dot: 'bg-sky-500', badge: 'bg-sky-50 text-sky-700 border-sky-200' },
+      'Reviewing / Scoping': { dot: 'bg-amber-500', badge: 'bg-amber-50 text-amber-700 border-amber-200' },
+      'Quote Drafted': { dot: 'bg-purple-500', badge: 'bg-purple-50 text-purple-700 border-purple-200' },
+      'Quote Sent': { dot: 'bg-indigo-500', badge: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
+      'Won': { dot: 'bg-emerald-500', badge: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+      'Lost': { dot: 'bg-rose-500', badge: 'bg-rose-50 text-rose-700 border-rose-200' }
+    };
+
+    const PRIORITY_STYLES = {
+      High: 'bg-rose-50 text-rose-700 border-rose-200',
+      Medium: 'bg-amber-50 text-amber-700 border-amber-200',
+      Low: 'bg-slate-100 text-slate-600 border-slate-200'
+    };
+
+    const STATUS_STYLES = {
+      Draft: 'bg-slate-100 text-slate-700 border-slate-200',
+      Costing: 'bg-amber-50 text-amber-700 border-amber-200',
+      Verify: 'bg-cyan-50 text-cyan-700 border-cyan-200',
+      Quote: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+      Final: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+      Rejected: 'bg-rose-50 text-rose-700 border-rose-200'
+    };
+
+    const CURRENCY_CONFIG = {
+      INR: { symbol: '₹', locale: 'en-IN' },
+      USD: { symbol: '$', locale: 'en-US' },
+      EUR: { symbol: '€', locale: 'de-DE' },
+      GBP: { symbol: '£', locale: 'en-GB' },
+    };
+
+    const UNIT_OPTIONS = ['Nos', 'Sq.ft', 'Lot', 'Hours', 'Lump Sum', 'Days', 'Units'];
+
+    const DEFAULT_SETTINGS = {
+      currency: 'INR',
+      companyName: 'QuoteFlow Solutions Pvt. Ltd.',
+      companyAddress: '402 Titanium Square, SG Highway, Ahmedabad • GSTIN: 24AABCQ1234F1Z5',
+      companyContact: 'quotes@quoteflow.in • +91 79 4000 8800',
+    };
+
+    // Global State
+    let enquiries = [];
+    let appSettings = { ...DEFAULT_SETTINGS };
+    let currentView = 'kanban';
+    let sortField = 'createdAt';
+    let sortAsc = false;
+    let activeDetailId = null;
+    let activeQuoteEnquiryId = null;
+    let draftQuoteItems = [];
+    let enquirySubmitAction = 'save';
+
+    // Cloud DB State
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    let appId = 'quoteflow-173bd';
+    let cloudEnabled = false;
+    let unsubscribeEnquiries = null;
+    let unsubscribeSettings = null;
+
+    // Dedicated Firebase Project Config (quoteflow-173bd)
+    const STANDALONE_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyAYrIqarJZjq5IwWD2RT9u0rXiJV_5BTeI",
+      authDomain: "quoteflow-173bd.firebaseapp.com",
+      projectId: "quoteflow-173bd",
+      storageBucket: "quoteflow-173bd.firebasestorage.app",
+      messagingSenderId: "538676534683",
+      appId: "1:538676534683:web:5345b62cd236427f7d153e",
+      measurementId: "G-SGQXNY2WYD"
+    };
+
+    function loadLocalFallback() {
+      const storedEnq = localStorage.getItem('quoteflow_enquiries_v3');
+      if (storedEnq) {
+        try {
+          enquiries = JSON.parse(storedEnq);
+        } catch (e) {
+          enquiries = [];
+        }
+      } else {
+        enquiries = [];
+      }
+
+      const storedSet = localStorage.getItem('quoteflow_settings_v3');
+      if (storedSet) {
+        try {
+          appSettings = { ...DEFAULT_SETTINGS, ...JSON.parse(storedSet) };
+        } catch (e) {
+          appSettings = { ...DEFAULT_SETTINGS };
+        }
+      }
+    }
+
+    function saveLocalBackup() {
+      localStorage.setItem('quoteflow_enquiries_v3', JSON.stringify(enquiries));
+      localStorage.setItem('quoteflow_settings_v3', JSON.stringify(appSettings));
+    }
+
+    function updateSyncStatusBadge(state, message) {
+      const badge = document.getElementById('cloud-sync-badge');
+      const hostStatus = document.getElementById('host-db-status');
+      if (!badge) return;
+
+      badge.classList.remove('hidden', 'bg-amber-50', 'text-amber-700', 'border-amber-200', 'bg-emerald-50', 'text-emerald-700', 'border-emerald-200', 'bg-slate-100', 'text-slate-600', 'border-slate-200');
+      badge.classList.add('md:inline-flex');
+
+      if (state === 'connected') {
+        badge.classList.add('bg-emerald-50', 'text-emerald-700', 'border-emerald-200');
+        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>${message || 'Cloud Synced'}`;
+        if (hostStatus) {
+          hostStatus.textContent = 'Connected & Syncing Live';
+          hostStatus.className = 'text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800';
+        }
+      } else if (state === 'local') {
+        badge.classList.add('bg-slate-100', 'text-slate-600', 'border-slate-200');
+        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>${message || 'Local Storage Mode'}`;
+        if (hostStatus) {
+          hostStatus.textContent = 'Local Browser Storage';
+          hostStatus.className = 'text-xs font-semibold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800';
+        }
+      } else {
+        badge.classList.add('bg-amber-50', 'text-amber-700', 'border-amber-200');
+        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>${message || 'Connecting Cloud...'}`;
+      }
+    }
+
+    async function initCloudDatabase() {
+      loadLocalFallback();
+      document.getElementById('currency-select').value = appSettings.currency || 'INR';
+      renderApp();
+
+      try {
+        const firebaseConfig = typeof __firebase_config !== 'undefined'
+          ? JSON.parse(__firebase_config)
+          : STANDALONE_FIREBASE_CONFIG;
+
+        appId = typeof __app_id !== 'undefined'
+          ? __app_id
+          : (firebaseConfig.projectId || 'quoteflow-173bd');
+
+        const hostWorkspaceEl = document.getElementById('host-workspace-id');
+        if (hostWorkspaceEl) hostWorkspaceEl.textContent = appId;
+
+        const app = initializeApp(firebaseConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          const cred = await signInWithCustomToken(auth, __initial_auth_token);
+          currentUser = cred.user;
+        } else {
+          const cred = await signInAnonymously(auth);
+          currentUser = cred.user;
+        }
+
+        cloudEnabled = true;
+        updateSyncStatusBadge('connected', 'Cloud Synced');
+
+        // Real-time listener on Enquiries collection
+        const enquiriesCol = collection(db, 'artifacts', appId, 'public', 'data', 'enquiries');
+
+        unsubscribeEnquiries = onSnapshot(enquiriesCol, (snapshot) => {
+          const cloudItems = [];
+          snapshot.forEach((docSnap) => {
+            cloudItems.push(docSnap.data());
+          });
+          enquiries = cloudItems;
+          saveLocalBackup();
+          renderApp();
+          if (activeDetailId && !document.getElementById('detail-modal').classList.contains('hidden')) {
+            const stillExists = enquiries.find(e => e.id === activeDetailId);
+            if (stillExists) openDetailModal(activeDetailId);
+          }
+        }, (err) => {
+          console.error('Firestore listener error:', err);
+          updateSyncStatusBadge('local', 'Local Backup Active');
+        });
+
+        // Real-time listener on Company Settings document
+        const settingsDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'company');
+        unsubscribeSettings = onSnapshot(settingsDocRef, (docSnap) => {
+          if (docSnap.exists()) {
+            appSettings = { ...DEFAULT_SETTINGS, ...docSnap.data() };
+            document.getElementById('currency-select').value = appSettings.currency || 'INR';
+            saveLocalBackup();
+            renderApp();
+          }
+        }, (err) => {
+          console.error('Settings sync error:', err);
+        });
+
+      } catch (err) {
+        console.warn('Cloud initialization fallback to localStorage:', err.message);
+        cloudEnabled = false;
+        updateSyncStatusBadge('local', 'Local Browser Storage');
+      }
+    }
+
+    async function syncEnquiryToCloud(item) {
+      saveLocalBackup();
+      if (!cloudEnabled || !db || !currentUser) return;
+      try {
+        const ref = doc(db, 'artifacts', appId, 'public', 'data', 'enquiries', item.id);
+        await setDoc(ref, JSON.parse(JSON.stringify(item)));
+      } catch (err) {
+        console.error('Failed to sync enquiry to cloud:', err);
+      }
+    }
+
+    async function removeEnquiryFromCloud(id) {
+      saveLocalBackup();
+      if (!cloudEnabled || !db || !currentUser) return;
+      try {
+        const ref = doc(db, 'artifacts', appId, 'public', 'data', 'enquiries', id);
+        await deleteDoc(ref);
+      } catch (err) {
+        console.error('Failed to delete enquiry from cloud:', err);
+      }
+    }
+
+    async function syncSettingsToCloud() {
+      saveLocalBackup();
+      if (!cloudEnabled || !db || !currentUser) return;
+      try {
+        const settingsDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'settings', 'company');
+        await setDoc(settingsDocRef, JSON.parse(JSON.stringify(appSettings)));
+      } catch (err) {
+        console.error('Failed to sync settings to cloud:', err);
+      }
+    }
+
+    // Initialization on load
+    document.addEventListener('DOMContentLoaded', () => {
+      initCloudDatabase();
+    });
+
+    // Helper: Currency Formatting
+    function getCurrencySymbol() {
+      return (CURRENCY_CONFIG[appSettings.currency] || CURRENCY_CONFIG.INR).symbol;
+    }
+
+    function formatCurrency(amount, showDecimals = false) {
+      const cfg = CURRENCY_CONFIG[appSettings.currency] || CURRENCY_CONFIG.INR;
+      const num = Number(amount || 0);
+      const formatted = num.toLocaleString(cfg.locale, {
+        minimumFractionDigits: showDecimals ? 2 : 0,
+        maximumFractionDigits: showDecimals ? 2 : 0,
+      });
+      return `${cfg.symbol}${formatted}`;
+    }
+
+    window.changeCurrency = function(newCurrency) {
+      appSettings.currency = newCurrency;
+      syncSettingsToCloud();
+      renderApp();
+      showToast(`Currency switched to ${newCurrency} (${getCurrencySymbol()})`, 'info');
+    };
+
+    window.updateCompanyProfile = function() {
+      appSettings.companyName = document.getElementById('comp-name-input').value.trim() || DEFAULT_SETTINGS.companyName;
+      appSettings.companyAddress = document.getElementById('comp-address-input').value.trim();
+      appSettings.companyContact = document.getElementById('comp-contact-input').value.trim();
+      syncSettingsToCloud();
+      populateFormalQuotePreview();
+    };
+
+    // Helper: Generate Next Enquiry ID
+    function getNextEnquiryId() {
+      let maxNum = 100;
+      enquiries.forEach(e => {
+        const match = String(e.id).match(/ENQ-(\d+)/);
+        if (match) {
+          const num = parseInt(match[1], 10);
+          if (num > maxNum) maxNum = num;
+        }
+      });
+      return `ENQ-${maxNum + 1}`;
+    }
+
+    // Helper: Formatting & Escaping
+    function formatDate(isoStr) {
+      if (!isoStr) return 'TBD';
+      const d = new Date(isoStr + 'T00:00:00');
+      if (isNaN(d.getTime())) return isoStr;
+      return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+    }
+
+    function formatTimestamp(isoStr) {
+      if (!isoStr) return '';
+      const d = new Date(isoStr);
+      return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+    }
+
+    function escapeHTML(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const colors = type === 'success'
+        ? 'bg-slate-900 text-white border-slate-700'
+        : type === 'info'
+        ? 'bg-indigo-600 text-white border-indigo-500'
+        : 'bg-rose-600 text-white border-rose-500';
+
+      toast.className = `pointer-events-auto px-4 py-2.5 rounded-xl shadow-lg border text-xs sm:text-sm font-medium flex items-center gap-2 transition-all duration-300 ${colors}`;
+      toast.innerHTML = `<span>${escapeHTML(message)}</span>`;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(8px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 2800);
+    }
+
+    // =========================================================================
+    // FILTERING & MAIN RENDER PIPELINE
+    // =========================================================================
+    function getFilteredEnquiries() {
+      const query = document.getElementById('search-input').value.trim().toLowerCase();
+      const stageFilter = document.getElementById('filter-stage').value;
+      const priorityFilter = document.getElementById('filter-priority').value;
+      const sourceFilter = document.getElementById('filter-source').value;
+
+      return enquiries.filter(item => {
+        const matchesStage = stageFilter === 'ALL' || item.stage === stageFilter;
+        const matchesPriority = priorityFilter === 'ALL' || item.priority === priorityFilter;
+        const matchesSource = sourceFilter === 'ALL' || (item.leadSource || 'Email / Website') === sourceFilter;
+        const scopeStr = Array.isArray(item.workScope) ? item.workScope.join(' ').toLowerCase() : '';
+        const matchesQuery = !query ||
+          item.clientName.toLowerCase().includes(query) ||
+          item.company.toLowerCase().includes(query) ||
+          item.projectTitle.toLowerCase().includes(query) ||
+          (item.location && item.location.toLowerCase().includes(query)) ||
+          (item.structure && item.structure.toLowerCase().includes(query)) ||
+          (item.scopeType && item.scopeType.toLowerCase().includes(query)) ||
+          scopeStr.includes(query) ||
+          item.id.toLowerCase().includes(query);
+
+        return matchesStage && matchesPriority && matchesSource && matchesQuery;
+      });
+    }
+
+    window.handleFilterChange = function() {
+      renderApp();
+    };
+
+    window.setViewMode = function(mode) {
+      currentView = mode;
+      const btnKanban = document.getElementById('btn-view-kanban');
+      const btnTable = document.getElementById('btn-view-table');
+
+      if (mode === 'kanban') {
+        btnKanban.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md bg-white text-indigo-600 shadow-sm transition';
+        btnTable.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900 transition';
+      } else {
+        btnTable.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md bg-white text-indigo-600 shadow-sm transition';
+        btnKanban.className = 'inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900 transition';
+      }
+      renderApp();
+    };
+
+    window.sortTableBy = function(field) {
+      if (sortField === field) {
+        sortAsc = !sortAsc;
+      } else {
+        sortField = field;
+        sortAsc = true;
+      }
+      renderApp();
+    };
+
+    function renderApp() {
+      renderKPICards();
+      const filtered = getFilteredEnquiries();
+      document.getElementById('results-count').textContent = `${filtered.length} ${filtered.length === 1 ? 'enquiry' : 'enquiries'}`;
+
+      const container = document.getElementById('pipeline-container');
+      if (currentView === 'kanban') {
+        renderKanbanBoard(container, filtered);
+      } else {
+        renderTableView(container, filtered);
+      }
+    }
+
+    // =========================================================================
+    // KPI METRICS RENDERER
+    // =========================================================================
+    function renderKPICards() {
+      const total = enquiries.length;
+      const pendingQuotes = enquiries.filter(e => e.stage === 'New Enquiry' || e.stage === 'Reviewing / Scoping').length;
+      const submittedQuotes = enquiries.filter(e => e.stage === 'Quote Sent').length;
+      const wonDeals = enquiries.filter(e => e.stage === 'Won');
+      const closedDeals = enquiries.filter(e => e.stage === 'Won' || e.stage === 'Lost');
+      const winRate = closedDeals.length > 0 ? Math.round((wonDeals.length / closedDeals.length) * 100) : 0;
+
+      const pipelineValue = enquiries
+        .filter(e => e.stage !== 'Lost')
+        .reduce((sum, e) => sum + (e.quote ? e.quote.grandTotal : (Number(e.estimatedBudget) || 0)), 0);
+
+      const wonValue = wonDeals.reduce((sum, e) => sum + (e.quote ? e.quote.grandTotal : (Number(e.estimatedBudget) || 0)), 0);
+
+      const kpiHTML = `
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
+          <span class="text-xs font-medium text-slate-500">Total Enquiries</span>
+          <div class="mt-2 flex items-baseline justify-between">
+            <span class="text-2xl font-bold text-slate-900">${total}</span>
+            <span class="text-xs font-medium text-slate-400">All-time</span>
+          </div>
+        </div>
+
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
+          <span class="text-xs font-medium text-slate-500">Pending Quote Prep</span>
+          <div class="mt-2 flex items-baseline justify-between">
+            <span class="text-2xl font-bold text-amber-600">${pendingQuotes}</span>
+            <span class="text-xs font-medium text-amber-600 bg-amber-50 px-2 py-0.5 rounded-full">Action Needed</span>
+          </div>
+        </div>
+
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
+          <span class="text-xs font-medium text-slate-500">Quotes Submitted</span>
+          <div class="mt-2 flex items-baseline justify-between">
+            <span class="text-2xl font-bold text-indigo-600">${submittedQuotes}</span>
+            <span class="text-xs font-medium text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-full">Awaiting Client</span>
+          </div>
+        </div>
+
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
+          <span class="text-xs font-medium text-slate-500">Won Deals & Rate</span>
+          <div class="mt-2 flex items-baseline justify-between">
+            <span class="text-2xl font-bold text-emerald-600">${wonDeals.length}</span>
+            <span class="text-xs font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">${winRate}% Win Rate</span>
+          </div>
+        </div>
+
+        <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-xs col-span-2 sm:col-span-1">
+          <span class="text-xs font-medium text-slate-500">Active Pipeline Value</span>
+          <div class="mt-2 flex flex-col">
+            <span class="text-xl sm:text-2xl font-bold text-slate-900">${formatCurrency(pipelineValue)}</span>
+            <span class="text-[11px] font-medium text-emerald-600 mt-0.5">Won: ${formatCurrency(wonValue)}</span>
+          </div>
+        </div>
+      `;
+      document.getElementById('kpi-cards').innerHTML = kpiHTML;
+    }
+
+    // =========================================================================
+    // KANBAN BOARD RENDERER + DRAG AND DROP
+    // =========================================================================
+    function renderKanbanBoard(container, items) {
+      const boardHTML = `
+        <div class="flex gap-4 overflow-x-auto pb-4 items-start">
+          ${STAGES.map(stage => {
+            const stageItems = items.filter(i => i.stage === stage);
+            const stageTotal = stageItems.reduce((sum, i) => sum + (i.quote ? i.quote.grandTotal : (Number(i.estimatedBudget) || 0)), 0);
+            const style = STAGE_STYLES[stage];
+
+            return `
+              <div
+                class="w-80 shrink-0 bg-slate-100/80 rounded-xl border border-slate-200/80 flex flex-col max-h-[calc(100vh-290px)]"
+                ondragover="handleDragOver(event)"
+                ondragleave="handleDragLeave(event)"
+                ondrop="handleDrop(event, '${stage}')"
+              >
+                <!-- Column Header -->
+                <div class="p-3.5 border-b border-slate-200/70 flex items-center justify-between bg-white/60 rounded-t-xl">
+                  <div class="flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full ${style.dot}"></span>
+                    <h3 class="text-xs font-bold uppercase tracking-wider text-slate-700">${stage}</h3>
+                    <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-200/80 text-slate-700">${stageItems.length}</span>
+                  </div>
+                  <span class="text-xs font-semibold text-slate-500">${formatCurrency(stageTotal)}</span>
+                </div>
+
+                <!-- Column Cards Container -->
+                <div class="p-2.5 space-y-2.5 overflow-y-auto flex-1 min-h-[150px]">
+                  ${stageItems.length === 0 ? `
+                    <div class="h-24 border-2 border-dashed border-slate-200 rounded-lg flex items-center justify-center text-xs text-slate-400">
+                      ${enquiries.length === 0 && stage === 'New Enquiry' ? 'Click + New Enquiry to start' : 'Drop enquiry here'}
+                    </div>
+                  ` : stageItems.map(item => renderKanbanCard(item)).join('')}
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+      container.innerHTML = boardHTML;
+    }
+
+    function renderKanbanCard(item) {
+      const displayAmount = item.quote ? item.quote.grandTotal : (Number(item.estimatedBudget) || 0);
+      const isQuoted = Boolean(item.quote);
+      const priorityClass = PRIORITY_STYLES[item.priority] || PRIORITY_STYLES.Medium;
+      const statusVal = item.currentStatus || 'Draft';
+      const statusClass = STATUS_STYLES[statusVal] || STATUS_STYLES.Draft;
+      const scopes = Array.isArray(item.workScope) ? item.workScope : [];
+
+      return `
+        <div
+          draggable="true"
+          ondragstart="handleDragStart(event, '${item.id}')"
+          onclick="openDetailModal('${item.id}')"
+          class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs hover:shadow-md hover:border-indigo-300 transition cursor-pointer group space-y-2.5"
+        >
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1.5 flex-wrap">
+              <span class="text-[11px] font-mono font-semibold text-slate-400 group-hover:text-indigo-600 transition">${escapeHTML(item.id)}</span>
+              <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded border ${statusClass}">${escapeHTML(statusVal)}</span>
+              ${item.scopeType ? `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-100">${escapeHTML(item.scopeType)}</span>` : ''}
+            </div>
+            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full border ${priorityClass}">${escapeHTML(item.priority)}</span>
+          </div>
+
+          <div>
+            <h4 class="text-sm font-bold text-slate-900 leading-snug group-hover:text-indigo-600 transition line-clamp-2">${escapeHTML(item.projectTitle)}</h4>
+            <p class="text-xs text-slate-500 mt-1 truncate">${escapeHTML(item.company)} &bull; ${escapeHTML(item.clientName)}</p>
+            ${item.location ? `<p class="text-[11px] text-slate-500 mt-0.5 truncate">&#128205; ${escapeHTML(item.location)}</p>` : ''}
+            ${(item.numBuildings || item.structure) ? `<p class="text-[11px] text-slate-500 mt-0.5 truncate">${item.numBuildings ? `${escapeHTML(item.numBuildings)} Bldg(s)` : ''}${item.numBuildings && item.structure ? ' &bull; ' : ''}${item.structure ? `Structure: ${escapeHTML(item.structure)}` : ''}</p>` : ''}
+            ${scopes.length > 0 ? `<div class="mt-1.5 flex flex-wrap gap-1">${scopes.map(s => `<span class="text-[10px] font-medium px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">${escapeHTML(s)}</span>`).join('')}</div>` : ''}
+          </div>
+
+          <div class="pt-2 border-t border-slate-100 flex items-center justify-between">
+            <div>
+              <span class="text-xs font-bold text-slate-800">${formatCurrency(displayAmount)}</span>
+              <span class="text-[10px] text-slate-400 ml-1">${isQuoted ? '(Quoted)' : '(Est.)'}</span>
+            </div>
+
+            <button
+              type="button"
+              onclick="event.stopPropagation(); openQuoteModal('${item.id}')"
+              class="text-[11px] font-semibold px-2.5 py-1 rounded-md ${isQuoted ? 'bg-indigo-50 text-indigo-700 hover:bg-indigo-100' : 'bg-slate-100 text-slate-700 hover:bg-indigo-600 hover:text-white'} transition"
+            >
+              ${isQuoted ? 'Edit Quote' : '+ Quote'}
+            </button>
+          </div>
+
+          <div class="flex items-center justify-between text-[11px] text-slate-400">
+            <span>Due: ${formatDate(item.deadline)}</span>
+            ${item.quote ? `<span class="font-mono text-indigo-500">${escapeHTML(item.quote.quoteNumber)}</span>` : (item.nextFollowUp ? `<span class="text-amber-600 font-medium">F/U: ${formatDate(item.nextFollowUp)}</span>` : '')}
+          </div>
+        </div>
+      `;
+    }
+
+    // Drag and Drop Handlers
+    window.handleDragStart = function(e, id) {
+      e.dataTransfer.setData('text/plain', id);
+      e.dataTransfer.effectAllowed = 'move';
+    };
+
+    window.handleDragOver = function(e) {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'move';
+      e.currentTarget.classList.add('ring-2', 'ring-indigo-400', 'bg-indigo-50/40');
+    };
+
+    window.handleDragLeave = function(e) {
+      e.currentTarget.classList.remove('ring-2', 'ring-indigo-400', 'bg-indigo-50/40');
+    };
+
+    window.handleDrop = function(e, targetStage) {
+      e.preventDefault();
+      e.currentTarget.classList.remove('ring-2', 'ring-indigo-400', 'bg-indigo-50/40');
+      const enquiryId = e.dataTransfer.getData('text/plain');
+      updateEnquiryStage(enquiryId, targetStage);
+    };
+
+    function updateEnquiryStage(enquiryId, newStage) {
+      const item = enquiries.find(e => e.id === enquiryId);
+      if (!item || item.stage === newStage) return;
+
+      const oldStage = item.stage;
+      item.stage = newStage;
+      item.activities.unshift({
+        type: 'Stage Change',
+        text: `Stage updated from "${oldStage}" to "${newStage}"`,
+        timestamp: new Date().toISOString()
+      });
+
+      syncEnquiryToCloud(item);
+      renderApp();
+      showToast(`Moved ${item.id} to ${newStage}`, 'info');
+    }
+
+    // =========================================================================
+    // SORTABLE TABLE VIEW RENDERER
+    // =========================================================================
+    function renderTableView(container, items) {
+      if (items.length === 0) {
+        const isWorkspaceEmpty = enquiries.length === 0;
+        container.innerHTML = `
+          <div class="bg-white rounded-xl border border-slate-200 p-12 text-center space-y-3">
+            <div class="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 13h6m-3-3v6m5 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+              </svg>
+            </div>
+            <h3 class="text-base font-bold text-slate-900">${isWorkspaceEmpty ? 'Your Enquiry Pipeline is Empty' : 'No Matching Enquiries Found'}</h3>
+            <p class="text-sm text-slate-500 max-w-md mx-auto">${isWorkspaceEmpty ? 'Start by logging your first client enquiry to track requirements, follow-ups, and itemized quotations.' : 'No enquiries match your current search or filter criteria.'}</p>
+            <div class="pt-1">
+              <button onclick="openEnquiryModal()" class="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-indigo-600 rounded-lg hover:bg-indigo-700 shadow-xs transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                </svg>
+                Add First Enquiry
+              </button>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      const sorted = [...items].sort((a, b) => {
+        let valA, valB;
+        if (sortField === 'value') {
+          valA = a.quote ? a.quote.grandTotal : (Number(a.estimatedBudget) || 0);
+          valB = b.quote ? b.quote.grandTotal : (Number(b.estimatedBudget) || 0);
+        } else {
+          valA = (a[sortField] || '').toString().toLowerCase();
+          valB = (b[sortField] || '').toString().toLowerCase();
+        }
+        if (valA < valB) return sortAsc ? -1 : 1;
+        if (valA > valB) return sortAsc ? 1 : -1;
+        return 0;
+      });
+
+      const sortArrow = (field) => sortField === field ? (sortAsc ? ' &uarr;' : ' &darr;') : '';
+
+      const tableHTML = `
+        <div class="bg-white rounded-xl border border-slate-200 shadow-xs overflow-x-auto">
+          <table class="w-full text-left border-collapse min-w-[820px]">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold uppercase tracking-wider text-slate-500">
+                <th onclick="sortTableBy('projectTitle')" class="py-3.5 px-4 cursor-pointer hover:text-slate-900 select-none">Enquiry / Project${sortArrow('projectTitle')}</th>
+                <th onclick="sortTableBy('company')" class="py-3.5 px-4 cursor-pointer hover:text-slate-900 select-none">Client / Source${sortArrow('company')}</th>
+                <th onclick="sortTableBy('stage')" class="py-3.5 px-4 cursor-pointer hover:text-slate-900 select-none">Stage${sortArrow('stage')}</th>
+                <th onclick="sortTableBy('priority')" class="py-3.5 px-4 cursor-pointer hover:text-slate-900 select-none">Priority${sortArrow('priority')}</th>
+                <th onclick="sortTableBy('value')" class="py-3.5 px-4 text-right cursor-pointer hover:text-slate-900 select-none">Est. / Quoted Value${sortArrow('value')}</th>
+                <th onclick="sortTableBy('deadline')" class="py-3.5 px-4 cursor-pointer hover:text-slate-900 select-none">Deadline${sortArrow('deadline')}</th>
+                <th class="py-3.5 px-4 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 text-sm">
+              ${sorted.map(item => {
+                const stageBadge = STAGE_STYLES[item.stage]?.badge || 'bg-slate-100 text-slate-700';
+                const priorityBadge = PRIORITY_STYLES[item.priority] || PRIORITY_STYLES.Medium;
+                const statusVal = item.currentStatus || 'Draft';
+                const statusBadge = STATUS_STYLES[statusVal] || STATUS_STYLES.Draft;
+                const val = item.quote ? item.quote.grandTotal : (Number(item.estimatedBudget) || 0);
+
+                return `
+                  <tr onclick="openDetailModal('${item.id}')" class="hover:bg-slate-50/90 transition cursor-pointer">
+                    <td class="py-3.5 px-4">
+                      <div class="flex items-center gap-2">
+                        <span class="text-xs font-mono font-semibold text-slate-400">${escapeHTML(item.id)}</span>
+                        <span class="font-semibold text-slate-900">${escapeHTML(item.projectTitle)}</span>
+                      </div>
+                      <div class="text-xs text-slate-500 mt-0.5">
+                        ${item.scopeType ? `<span class="font-medium text-indigo-600">${escapeHTML(item.scopeType)}</span>` : ''}
+                        ${item.structure ? `<span> &bull; ${escapeHTML(item.structure)}</span>` : ''}
+                        ${item.numBuildings ? `<span> (${escapeHTML(item.numBuildings)} Bldg)</span>` : ''}
+                        ${item.location ? `<span> &bull; ${escapeHTML(item.location)}</span>` : ''}
+                        ${Array.isArray(item.workScope) && item.workScope.length ? `<span> &bull; [${escapeHTML(item.workScope.join(', '))}]</span>` : ''}
+                        ${item.quote ? `<span class="font-mono text-indigo-600"> &bull; Quote #${escapeHTML(item.quote.quoteNumber)}</span>` : ''}
+                      </div>
+                    </td>
+                    <td class="py-3.5 px-4">
+                      <div class="font-medium text-slate-800">${escapeHTML(item.clientName)}</div>
+                      <div class="text-xs text-slate-500">${escapeHTML(item.company)} &bull; <span class="text-indigo-600">${escapeHTML(item.leadSource || 'Website')}</span></div>
+                    </td>
+                    <td class="py-3.5 px-4">
+                      <div class="flex flex-col items-start gap-1">
+                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${stageBadge}">${escapeHTML(item.stage)}</span>
+                        <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold border ${statusBadge}">Status: ${escapeHTML(statusVal)}</span>
+                      </div>
+                    </td>
+                    <td class="py-3.5 px-4">
+                      <div class="font-medium text-slate-800">${escapeHTML(item.clientName)}</div>
+                      <div class="text-xs text-slate-500">${escapeHTML(item.company)} &bull; <span class="text-indigo-600">${escapeHTML(item.leadSource || 'Website')}</span></div>
+                    </td>
+                    <td class="py-3.5 px-4">
+                      <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${stageBadge}">${escapeHTML(item.stage)}</span>
+                    </td>
+                    <td class="py-3.5 px-4">
+                      <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border ${priorityBadge}">${escapeHTML(item.priority)}</span>
+                    </td>
+                    <td class="py-3.5 px-4 text-right">
+                      <div class="font-bold text-slate-900">${formatCurrency(val)}</div>
+                      <div class="text-[11px] text-slate-400">${item.quote ? 'Quoted Total' : 'Est. Budget'}</div>
+                    </td>
+                    <td class="py-3.5 px-4 text-xs text-slate-600">
+                      <div>${formatDate(item.deadline)}</div>
+                      ${item.nextFollowUp ? `<div class="text-[11px] text-amber-600">F/U: ${formatDate(item.nextFollowUp)}</div>` : ''}
+                    </td>
+                    <td class="py-3.5 px-4 text-right" onclick="event.stopPropagation()">
+                      <button
+                        onclick="openQuoteModal('${item.id}')"
+                        class="px-3 py-1.5 text-xs font-semibold rounded-lg ${item.quote ? 'bg-indigo-50 text-indigo-700 hover:bg-indigo-100' : 'bg-indigo-600 text-white hover:bg-indigo-700'} transition"
+                      >
+                        ${item.quote ? 'Open Quote' : 'Build Quote'}
+                      </button>
+                    </td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+      container.innerHTML = tableHTML;
+    }
+
+    // =========================================================================
+    // MODAL 1: ADD / EDIT ENQUIRY
+    // =========================================================================
+    window.setEnquirySubmitAction = function(action) {
+      enquirySubmitAction = action;
+    };
+
+    window.openEnquiryModal = function(editId = null) {
+      const modal = document.getElementById('enquiry-modal');
+      const form = document.getElementById('enquiry-form');
+      form.reset();
+      enquirySubmitAction = 'save';
+
+      document.getElementById('eq-budget-label').textContent = `Estimated Value (${getCurrencySymbol()})`;
+      const todayISO = new Date().toISOString().split('T')[0];
+
+      // Reset Work Scope checkboxes
+      document.querySelectorAll('input[name="eq-workScope"]').forEach(cb => {
+        cb.checked = false;
+      });
+
+      if (editId) {
+        const item = enquiries.find(e => e.id === editId);
+        if (!item) return;
+        document.getElementById('enquiry-modal-title').textContent = 'Edit Client Enquiry';
+        document.getElementById('eq-preview-id-badge').textContent = item.id;
+        document.getElementById('enquiry-id').value = item.id;
+        document.getElementById('eq-clientName').value = item.clientName || '';
+        document.getElementById('eq-company').value = item.company || '';
+        document.getElementById('eq-phone').value = item.phone || '';
+        document.getElementById('eq-email').value = item.email || '';
+        document.getElementById('eq-clientGstin').value = item.clientGstin || '';
+        document.getElementById('eq-leadSource').value = item.leadSource || 'Email / Website';
+        document.getElementById('eq-enquiryDate').value = item.enquiryDate || (item.createdAt ? item.createdAt.split('T')[0] : todayISO);
+        document.getElementById('eq-clientCity').value = item.clientCity || '';
+        document.getElementById('eq-projectTitle').value = item.projectTitle || '';
+        document.getElementById('eq-location').value = item.location || '';
+        document.getElementById('eq-numBuildings').value = item.numBuildings || '';
+        document.getElementById('eq-structure').value = item.structure || '';
+        document.getElementById('eq-scopeType').value = item.scopeType || 'Labour';
+        if (Array.isArray(item.workScope)) {
+          document.querySelectorAll('input[name="eq-workScope"]').forEach(cb => {
+            cb.checked = item.workScope.includes(cb.value);
+          });
+        }
+        document.getElementById('eq-description').value = item.description || '';
+        document.getElementById('eq-estimatedBudget').value = item.estimatedBudget || '';
+        document.getElementById('eq-deadline').value = item.deadline || '';
+        document.getElementById('eq-nextFollowUp').value = item.nextFollowUp || '';
+        document.getElementById('eq-priority').value = item.priority || 'Medium';
+        document.getElementById('eq-assignedTo').value = item.assignedTo || '';
+        document.getElementById('eq-currentStatus').value = item.currentStatus || 'Draft';
+        document.getElementById('eq-stage').value = item.stage || 'New Enquiry';
+      } else {
+        const nextId = getNextEnquiryId();
+        document.getElementById('enquiry-modal-title').textContent = 'New Client Enquiry';
+        document.getElementById('eq-preview-id-badge').textContent = nextId;
+        document.getElementById('enquiry-id').value = '';
+        document.getElementById('eq-enquiryDate').value = todayISO;
+        document.getElementById('eq-scopeType').value = 'Labour';
+        document.getElementById('eq-currentStatus').value = 'Draft';
+        document.getElementById('eq-stage').value = 'New Enquiry';
+      }
+
+      modal.classList.remove('hidden');
+    };
+
+    window.closeEnquiryModal = function() {
+      document.getElementById('enquiry-modal').classList.add('hidden');
+    };
+
+    window.saveEnquiry = function(event) {
+      event.preventDefault();
+      const id = document.getElementById('enquiry-id').value;
+      const clientName = document.getElementById('eq-clientName').value.trim();
+      const company = document.getElementById('eq-company').value.trim();
+      const phone = document.getElementById('eq-phone').value.trim();
+      const email = document.getElementById('eq-email').value.trim();
+      const clientGstin = document.getElementById('eq-clientGstin').value.trim().toUpperCase();
+      const leadSource = document.getElementById('eq-leadSource').value;
+      const enquiryDate = document.getElementById('eq-enquiryDate').value;
+      const clientCity = document.getElementById('eq-clientCity').value.trim();
+      const projectTitle = document.getElementById('eq-projectTitle').value.trim();
+      const location = document.getElementById('eq-location').value.trim();
+      const numBuildings = document.getElementById('eq-numBuildings').value.trim();
+      const structure = document.getElementById('eq-structure').value.trim();
+      const scopeType = document.getElementById('eq-scopeType').value;
+      const workScope = Array.from(document.querySelectorAll('input[name="eq-workScope"]:checked')).map(cb => cb.value);
+      const description = document.getElementById('eq-description').value.trim();
+      const estimatedBudget = Number(document.getElementById('eq-estimatedBudget').value) || 0;
+      const deadline = document.getElementById('eq-deadline').value;
+      const nextFollowUp = document.getElementById('eq-nextFollowUp').value;
+      const priority = document.getElementById('eq-priority').value;
+      const assignedTo = document.getElementById('eq-assignedTo').value.trim();
+      const currentStatus = document.getElementById('eq-currentStatus').value;
+      const stage = document.getElementById('eq-stage').value;
+
+      let targetRecord = null;
+
+      if (id) {
+        const idx = enquiries.findIndex(e => e.id === id);
+        if (idx !== -1) {
+          enquiries[idx] = {
+            ...enquiries[idx],
+            clientName,
+            company,
+            phone,
+            email,
+            clientGstin,
+            leadSource,
+            enquiryDate,
+            clientCity,
+            projectTitle,
+            location,
+            numBuildings,
+            structure,
+            scopeType,
+            workScope,
+            description,
+            estimatedBudget,
+            deadline,
+            nextFollowUp,
+            priority,
+            assignedTo,
+            currentStatus,
+            stage
+          };
+          enquiries[idx].activities.unshift({
+            type: 'Updated',
+            text: `Client enquiry details updated (Status: ${currentStatus}).`,
+            timestamp: new Date().toISOString()
+          });
+          targetRecord = enquiries[idx];
+          syncEnquiryToCloud(targetRecord);
+          showToast('Enquiry updated successfully');
+          if (activeDetailId === id) {
+            openDetailModal(id);
+          }
+        }
+      } else {
+        const newEnquiry = {
+          id: getNextEnquiryId(),
+          clientName,
+          company,
+          phone,
+          email,
+          clientGstin,
+          leadSource,
+          enquiryDate,
+          clientCity,
+          projectTitle,
+          location,
+          numBuildings,
+          structure,
+          scopeType,
+          workScope,
+          description,
+          estimatedBudget,
+          deadline,
+          nextFollowUp,
+          priority,
+          assignedTo,
+          currentStatus,
+          stage,
+          createdAt: new Date().toISOString(),
+          activities: [
+            {
+              type: 'Created',
+              text: `Enquiry logged via ${leadSource} (${scopeType}${workScope.length ? ': ' + workScope.join(', ') : ''}) • Status: ${currentStatus}${assignedTo ? ` • Owner: ${assignedTo}` : ''}.`,
+              timestamp: new Date().toISOString()
+            }
+          ],
+          quote: null
+        };
+        enquiries.unshift(newEnquiry);
+        targetRecord = newEnquiry;
+        syncEnquiryToCloud(newEnquiry);
+        showToast(`Created ${newEnquiry.id} for ${company}`);
+      }
+
+      closeEnquiryModal();
+      renderApp();
+
+      if (enquirySubmitAction === 'save_and_quote' && targetRecord) {
+        openQuoteModal(targetRecord.id);
+      }
+    };
+
+    // =========================================================================
+    // MODAL 2: ENQUIRY DETAIL & ACTIVITY DRAWER
+    // =========================================================================
+    window.openDetailModal = function(id) {
+      const item = enquiries.find(e => e.id === id);
+      if (!item) return;
+
+      activeDetailId = id;
+      document.getElementById('detail-id-badge').textContent = item.id;
+
+      const pBadge = document.getElementById('detail-priority-badge');
+      pBadge.textContent = `${item.priority} Priority`;
+      pBadge.className = `text-xs font-semibold px-2.5 py-0.5 rounded-full border ${PRIORITY_STYLES[item.priority] || PRIORITY_STYLES.Medium}`;
+
+      document.getElementById('detail-source-badge').textContent = item.leadSource || 'Email / Website';
+      document.getElementById('detail-scope-type-badge').textContent = item.scopeType || 'Labour';
+
+      const structWrap = document.getElementById('detail-structure-wrap');
+      if (item.structure) {
+        structWrap.classList.remove('hidden');
+        document.getElementById('detail-structure').textContent = item.structure;
+      } else {
+        structWrap.classList.add('hidden');
+      }
+
+      const bldgWrap = document.getElementById('detail-buildings-wrap');
+      if (item.numBuildings) {
+        bldgWrap.classList.remove('hidden');
+        document.getElementById('detail-buildings').textContent = item.numBuildings;
+      } else {
+        bldgWrap.classList.add('hidden');
+      }
+
+      const locWrap = document.getElementById('detail-location-wrap');
+      if (item.location) {
+        locWrap.classList.remove('hidden');
+        document.getElementById('detail-location').textContent = item.location;
+      } else {
+        locWrap.classList.add('hidden');
+      }
+
+      document.getElementById('detail-title').textContent = item.projectTitle;
+
+      const scopePillsEl = document.getElementById('detail-work-scope-pills');
+      if (Array.isArray(item.workScope) && item.workScope.length > 0) {
+        scopePillsEl.innerHTML = item.workScope.map(s =>
+          `<span class="text-xs font-semibold px-2.5 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200">${escapeHTML(s)}</span>`
+        ).join('');
+      } else {
+        scopePillsEl.innerHTML = '';
+      }
+
+      document.getElementById('detail-client').textContent = item.clientName;
+      document.getElementById('detail-company').textContent = item.company;
+
+      const emailWrap = document.getElementById('detail-email-wrap');
+      const emailLink = document.getElementById('detail-email');
+      if (item.email) {
+        emailWrap.classList.remove('hidden');
+        emailLink.textContent = item.email;
+        emailLink.href = `mailto:${item.email}`;
+      } else {
+        emailWrap.classList.add('hidden');
+      }
+
+      const phoneWrap = document.getElementById('detail-phone-wrap');
+      if (item.phone) {
+        phoneWrap.classList.remove('hidden');
+        document.getElementById('detail-phone').textContent = item.phone;
+      } else {
+        phoneWrap.classList.add('hidden');
+      }
+
+      // Meta Strip (GSTIN, Owner, Received Date, Next Follow-Up)
+      const metaParts = [];
+      if (item.clientGstin) metaParts.push(`<span class="font-mono bg-slate-100 px-2 py-0.5 rounded text-slate-700">GSTIN: ${escapeHTML(item.clientGstin)}</span>`);
+      if (item.assignedTo) metaParts.push(`<span>Owner: <strong class="text-slate-700">${escapeHTML(item.assignedTo)}</strong></span>`);
+      if (item.enquiryDate) metaParts.push(`<span>Received: <strong class="text-slate-700">${formatDate(item.enquiryDate)}</strong></span>`);
+      if (item.nextFollowUp) metaParts.push(`<span class="text-amber-700 bg-amber-50 px-2 py-0.5 rounded font-medium">Next Follow-Up: ${formatDate(item.nextFollowUp)}</span>`);
+      document.getElementById('detail-meta-strip').innerHTML = metaParts.join('');
+
+      document.getElementById('detail-status-select').value = item.currentStatus || 'Draft';
+      document.getElementById('detail-stage-select').value = item.stage;
+      document.getElementById('detail-budget').textContent = formatCurrency(item.estimatedBudget);
+      document.getElementById('detail-deadline').textContent = formatDate(item.deadline);
+      document.getElementById('detail-description').textContent = item.description || 'No additional notes provided.';
+      document.getElementById('detail-created-at').textContent = `Logged ${formatTimestamp(item.createdAt)}`;
+
+      // Quote display & CTA
+      const qValEl = document.getElementById('detail-quoted-val');
+      const qBtnText = document.getElementById('detail-quote-btn-text');
+      if (item.quote) {
+        qValEl.textContent = formatCurrency(item.quote.grandTotal);
+        qValEl.className = 'text-base font-bold text-indigo-600 mt-0.5 block';
+        qBtnText.textContent = `Edit Quote (${item.quote.quoteNumber})`;
+      } else {
+        qValEl.textContent = 'Not Quoted';
+        qValEl.className = 'text-base font-bold text-slate-400 mt-0.5 block';
+        qBtnText.textContent = 'Convert to Quote';
+      }
+
+      document.getElementById('detail-quote-btn').onclick = () => openQuoteModal(item.id);
+      document.getElementById('detail-edit-btn').onclick = () => openEnquiryModal(item.id);
+      document.getElementById('detail-delete-btn').onclick = () => deleteEnquiry(item.id);
+
+      // Render Activity Log
+      const actList = document.getElementById('detail-activity-list');
+      actList.innerHTML = item.activities.map(act => `
+        <div class="relative">
+          <span class="w-2.5 h-2.5 rounded-full bg-indigo-500 ring-4 ring-white absolute -left-[21px] top-1"></span>
+          <div class="flex items-center gap-2">
+            <span class="text-[11px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">${escapeHTML(act.type)}</span>
+            <span class="text-[11px] text-slate-400">${formatTimestamp(act.timestamp)}</span>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-700 mt-1">${escapeHTML(act.text)}</p>
+        </div>
+      `).join('');
+
+      document.getElementById('detail-modal').classList.remove('hidden');
+    };
+
+    window.closeDetailModal = function() {
+      document.getElementById('detail-modal').classList.add('hidden');
+      activeDetailId = null;
+    };
+
+    window.handleDetailStageChange = function(newStage) {
+      if (!activeDetailId) return;
+      updateEnquiryStage(activeDetailId, newStage);
+      openDetailModal(activeDetailId);
+    };
+
+    window.handleDetailStatusChange = function(newStatus) {
+      if (!activeDetailId) return;
+      const item = enquiries.find(e => e.id === activeDetailId);
+      if (!item || item.currentStatus === newStatus) return;
+
+      const oldStatus = item.currentStatus || 'Draft';
+      item.currentStatus = newStatus;
+      item.activities.unshift({
+        type: 'Status Change',
+        text: `Current Status updated from "${oldStatus}" to "${newStatus}"`,
+        timestamp: new Date().toISOString()
+      });
+
+      syncEnquiryToCloud(item);
+      renderApp();
+      openDetailModal(activeDetailId);
+      showToast(`Status updated to ${newStatus}`, 'info');
+    };
+
+    window.addActivityNote = function(e) {
+      e.preventDefault();
+      if (!activeDetailId) return;
+      const input = document.getElementById('new-note-input');
+      const noteType = document.getElementById('new-note-type').value;
+      const text = input.value.trim();
+      if (!text) return;
+
+      const item = enquiries.find(enq => enq.id === activeDetailId);
+      if (!item) return;
+
+      item.activities.unshift({
+        type: noteType,
+        text,
+        timestamp: new Date().toISOString()
+      });
+
+      input.value = '';
+      syncEnquiryToCloud(item);
+      openDetailModal(activeDetailId);
+      showToast(`${noteType} logged`);
+    };
+
+    function deleteEnquiry(id) {
+      openConfirmModal(
+        'Delete Enquiry',
+        'Are you sure you want to permanently remove this enquiry and any associated quote?',
+        () => {
+          enquiries = enquiries.filter(e => e.id !== id);
+          removeEnquiryFromCloud(id);
+          closeDetailModal();
+          renderApp();
+          showToast('Enquiry deleted', 'error');
+        }
+      );
+    }
+
+    // =========================================================================
+    // MODAL 3: QUOTE BUILDER, CALCULATOR & FORMAL QUOTE PREVIEW
+    // =========================================================================
+    window.openQuoteModal = function(enquiryId) {
+      const item = enquiries.find(e => e.id === enquiryId);
+      if (!item) return;
+
+      activeQuoteEnquiryId = enquiryId;
+      document.getElementById('quote-modal-heading').textContent = item.quote
+        ? `Edit Quotation (${item.quote.quoteNumber})`
+        : 'Create Client Quotation';
+      document.getElementById('quote-modal-subheading').textContent = `${item.company} — ${item.projectTitle}`;
+
+      // Update dynamic currency symbols in Quote Builder
+      const sym = getCurrencySymbol();
+      document.getElementById('qb-rate-header').textContent = `Rate (${sym})`;
+      document.getElementById('qb-discount-fixed-opt').textContent = sym;
+
+      const todayISO = new Date().toISOString().split('T')[0];
+      const defaultValid = new Date(Date.now() + 15 * 86400000).toISOString().split('T')[0];
+
+      if (item.quote) {
+        document.getElementById('qb-quoteNumber').value = item.quote.quoteNumber;
+        document.getElementById('qb-quoteDate').value = item.quote.quoteDate || todayISO;
+        document.getElementById('qb-validUntil').value = item.quote.validUntil || defaultValid;
+        document.getElementById('qb-paymentTerms').value = item.quote.paymentTerms || '50% Advance, 50% Upon Completion';
+        document.getElementById('qb-discountType').value = item.quote.discountType || 'percent';
+        document.getElementById('qb-discountValue').value = item.quote.discountValue || 0;
+        document.getElementById('qb-taxRate').value = item.quote.taxRate ?? 18;
+        document.getElementById('qb-notes').value = item.quote.notes || '';
+        draftQuoteItems = item.quote.items.map(row => ({ ...row }));
+      } else {
+        const numericId = item.id.replace(/\D/g, '') || '101';
+        document.getElementById('qb-quoteNumber').value = `QT-2026-${numericId}`;
+        document.getElementById('qb-quoteDate').value = todayISO;
+        document.getElementById('qb-validUntil').value = defaultValid;
+        document.getElementById('qb-paymentTerms').value = '50% Advance, 50% Upon Completion';
+        document.getElementById('qb-discountType').value = 'percent';
+        document.getElementById('qb-discountValue').value = 0;
+        document.getElementById('qb-taxRate').value = 18;
+        document.getElementById('qb-notes').value = 'Quotation valid for 15 days. Scope changes beyond agreed deliverables will be billed separately.';
+        draftQuoteItems = [
+          {
+            description: item.projectTitle,
+            unit: 'Lump Sum',
+            qty: 1,
+            unitPrice: item.estimatedBudget || 0
+          }
+        ];
+      }
+
+      // Sync Company Header Inputs
+      document.getElementById('comp-name-input').value = appSettings.companyName;
+      document.getElementById('comp-address-input').value = appSettings.companyAddress;
+      document.getElementById('comp-contact-input').value = appSettings.companyContact;
+
+      switchQuoteTab('edit');
+      renderQuoteLineItems();
+      recalculateQuote();
+      document.getElementById('quote-modal').classList.remove('hidden');
+    };
+
+    window.closeQuoteModal = function() {
+      document.getElementById('quote-modal').classList.add('hidden');
+      activeQuoteEnquiryId = null;
+    };
+
+    window.switchQuoteTab = function(tab) {
+      const editPane = document.getElementById('quote-edit-pane');
+      const prevPane = document.getElementById('quote-preview-pane');
+      const tabEdit = document.getElementById('tab-quote-edit');
+      const tabPrev = document.getElementById('tab-quote-preview');
+
+      if (tab === 'edit') {
+        editPane.classList.remove('hidden');
+        prevPane.classList.add('hidden');
+        tabEdit.className = 'px-3 py-1.5 text-xs font-semibold rounded-md bg-white text-indigo-600 shadow-xs transition';
+        tabPrev.className = 'px-3 py-1.5 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900 transition';
+      } else {
+        populateFormalQuotePreview();
+        editPane.classList.add('hidden');
+        prevPane.classList.remove('hidden');
+        tabPrev.className = 'px-3 py-1.5 text-xs font-semibold rounded-md bg-white text-indigo-600 shadow-xs transition';
+        tabEdit.className = 'px-3 py-1.5 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900 transition';
+      }
+    };
+
+    function renderQuoteLineItems() {
+      const tbody = document.getElementById('qb-line-items');
+      tbody.innerHTML = draftQuoteItems.map((row, idx) => {
+        const lineTotal = (Number(row.qty) || 0) * (Number(row.unitPrice) || 0);
+        const unitVal = row.unit || 'Nos';
+        return `
+          <tr>
+            <td class="p-2">
+              <input
+                type="text"
+                value="${escapeHTML(row.description)}"
+                oninput="updateQuoteRow(${idx}, 'description', this.value)"
+                placeholder="Deliverable or service description..."
+                class="w-full px-2.5 py-1.5 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-indigo-500"
+              />
+            </td>
+            <td class="p-2">
+              <select
+                onchange="updateQuoteRow(${idx}, 'unit', this.value)"
+                class="w-full px-2 py-1.5 text-xs font-medium border border-slate-200 rounded-lg bg-white focus:outline-none focus:border-indigo-500"
+              >
+                ${UNIT_OPTIONS.map(u => `<option value="${u}" ${unitVal === u ? 'selected' : ''}>${u}</option>`).join('')}
+              </select>
+            </td>
+            <td class="p-2">
+              <input
+                type="number"
+                min="0"
+                step="0.5"
+                value="${row.qty}"
+                oninput="updateQuoteRow(${idx}, 'qty', this.value)"
+                class="w-full text-right px-2.5 py-1.5 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-indigo-500"
+              />
+            </td>
+            <td class="p-2">
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                value="${row.unitPrice}"
+                oninput="updateQuoteRow(${idx}, 'unitPrice', this.value)"
+                class="w-full text-right px-2.5 py-1.5 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-indigo-500"
+              />
+            </td>
+            <td class="p-2 text-right font-semibold text-slate-800" id="row-total-${idx}">
+              ${formatCurrency(lineTotal, true)}
+            </td>
+            <td class="p-2 text-center">
+              <button
+                type="button"
+                onclick="removeQuoteLineItem(${idx})"
+                title="Remove row"
+                class="p-1 text-slate-400 hover:text-rose-600 rounded transition ${draftQuoteItems.length === 1 ? 'opacity-30 pointer-events-none' : ''}"
+              >
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                </svg>
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    window.addQuoteLineItem = function() {
+      draftQuoteItems.push({ description: '', unit: 'Nos', qty: 1, unitPrice: 0 });
+      renderQuoteLineItems();
+      recalculateQuote();
+    };
+
+    window.removeQuoteLineItem = function(idx) {
+      if (draftQuoteItems.length <= 1) return;
+      draftQuoteItems.splice(idx, 1);
+      renderQuoteLineItems();
+      recalculateQuote();
+    };
+
+    window.updateQuoteRow = function(idx, field, value) {
+      if (field === 'description' || field === 'unit') {
+        draftQuoteItems[idx][field] = value;
+      } else {
+        draftQuoteItems[idx][field] = parseFloat(value) || 0;
+        const rowTotalEl = document.getElementById(`row-total-${idx}`);
+        if (rowTotalEl) {
+          const lineTotal = draftQuoteItems[idx].qty * draftQuoteItems[idx].unitPrice;
+          rowTotalEl.textContent = formatCurrency(lineTotal, true);
+        }
+      }
+      recalculateQuote();
+    };
+
+    function computeQuoteTotals() {
+      const subtotal = draftQuoteItems.reduce((sum, row) => sum + ((Number(row.qty) || 0) * (Number(row.unitPrice) || 0)), 0);
+      const discountType = document.getElementById('qb-discountType').value;
+      const discountInput = parseFloat(document.getElementById('qb-discountValue').value) || 0;
+      const taxRate = parseFloat(document.getElementById('qb-taxRate').value) || 0;
+
+      const discountAmount = discountType === 'percent'
+        ? Math.min(subtotal, subtotal * (discountInput / 100))
+        : Math.min(subtotal, discountInput);
+
+      const taxableAmount = Math.max(0, subtotal - discountAmount);
+      const taxAmount = taxableAmount * (taxRate / 100);
+      const grandTotal = taxableAmount + taxAmount;
+
+      return { subtotal, discountType, discountInput, discountAmount, taxRate, taxAmount, grandTotal };
+    }
+
+    window.recalculateQuote = function() {
+      const totals = computeQuoteTotals();
+      document.getElementById('qb-subtotal').textContent = formatCurrency(totals.subtotal, true);
+      document.getElementById('qb-grandTotal').textContent = formatCurrency(totals.grandTotal, true);
+    };
+
+    function populateFormalQuotePreview() {
+      const item = enquiries.find(e => e.id === activeQuoteEnquiryId);
+      if (!item) return;
+
+      const totals = computeQuoteTotals();
+      const quoteNum = document.getElementById('qb-quoteNumber').value || 'QT-DRAFT';
+      const quoteDate = document.getElementById('qb-quoteDate').value;
+      const validUntil = document.getElementById('qb-validUntil').value;
+      const paymentTerms = document.getElementById('qb-paymentTerms').value;
+      const notes = document.getElementById('qb-notes').value;
+
+      // Company Header
+      document.getElementById('prev-compName').textContent = appSettings.companyName;
+      document.getElementById('prev-compAddress').textContent = appSettings.companyAddress;
+      document.getElementById('prev-compContact').textContent = appSettings.companyContact;
+      document.getElementById('prev-sign-company').textContent = appSettings.companyName;
+
+      // Quote Metadata & Client Info
+      document.getElementById('prev-quoteNumber').textContent = quoteNum;
+      document.getElementById('prev-issueDate').textContent = formatDate(quoteDate);
+      document.getElementById('prev-validUntil').textContent = formatDate(validUntil);
+      document.getElementById('prev-clientName').textContent = item.clientName;
+      document.getElementById('prev-company').textContent = item.company;
+      document.getElementById('prev-clientEmail').textContent = item.email || item.phone || '';
+
+      const gstinWrap = document.getElementById('prev-clientGstinWrap');
+      if (item.clientGstin) {
+        gstinWrap.classList.remove('hidden');
+        document.getElementById('prev-clientGstin').textContent = item.clientGstin;
+      } else {
+        gstinWrap.classList.add('hidden');
+      }
+
+      document.getElementById('prev-projectTitle').textContent = item.projectTitle;
+
+      const specParts = [];
+      if (item.location) specParts.push(`Site: ${item.location}`);
+      if (item.numBuildings) specParts.push(`${item.numBuildings} Bldg(s)`);
+      if (item.structure) specParts.push(`Structure: ${item.structure}`);
+      if (item.scopeType) specParts.push(`Scope Type: ${item.scopeType}`);
+      if (Array.isArray(item.workScope) && item.workScope.length) specParts.push(`Work: ${item.workScope.join(', ')}`);
+
+      const prevSpecsEl = document.getElementById('prev-projectSpecs');
+      if (specParts.length > 0) {
+        prevSpecsEl.classList.remove('hidden');
+        prevSpecsEl.textContent = specParts.join(' • ');
+      } else {
+        prevSpecsEl.classList.add('hidden');
+      }
+
+      document.getElementById('prev-paymentTerms').textContent = paymentTerms;
+      document.getElementById('prev-notes').textContent = notes || 'Thank you for your business.';
+
+      // Items Table
+      document.getElementById('prev-line-items').innerHTML = draftQuoteItems.map(row => {
+        const lineAmt = (Number(row.qty) || 0) * (Number(row.unitPrice) || 0);
+        return `
+          <tr>
+            <td class="py-3 px-4 text-slate-800">${escapeHTML(row.description || 'Line Item')}</td>
+            <td class="py-3 px-3 text-center text-xs text-slate-500">${escapeHTML(row.unit || 'Nos')}</td>
+            <td class="py-3 px-3 text-right text-slate-600">${row.qty}</td>
+            <td class="py-3 px-4 text-right text-slate-600">${formatCurrency(row.unitPrice, true)}</td>
+            <td class="py-3 px-4 text-right font-semibold text-slate-900">${formatCurrency(lineAmt, true)}</td>
+          </tr>
+        `;
+      }).join('');
+
+      // Totals
+      document.getElementById('prev-subtotal').textContent = formatCurrency(totals.subtotal, true);
+      const discRow = document.getElementById('prev-discount-row');
+      if (totals.discountAmount > 0) {
+        discRow.classList.remove('hidden');
+        document.getElementById('prev-discount').textContent = `-${formatCurrency(totals.discountAmount, true)}`;
+      } else {
+        discRow.classList.add('hidden');
+      }
+
+      document.getElementById('prev-tax-label').textContent = `Tax / GST (${totals.taxRate}%):`;
+      document.getElementById('prev-tax').textContent = formatCurrency(totals.taxAmount, true);
+      document.getElementById('prev-grandTotal').textContent = formatCurrency(totals.grandTotal, true);
+    }
+
+    window.saveQuoteData = function(targetStage) {
+      const item = enquiries.find(e => e.id === activeQuoteEnquiryId);
+      if (!item) return;
+
+      const totals = computeQuoteTotals();
+      const quoteNumber = document.getElementById('qb-quoteNumber').value.trim() || `QT-${item.id}`;
+      const quoteDate = document.getElementById('qb-quoteDate').value;
+      const validUntil = document.getElementById('qb-validUntil').value;
+      const paymentTerms = document.getElementById('qb-paymentTerms').value;
+      const notes = document.getElementById('qb-notes').value.trim();
+
+      item.quote = {
+        quoteNumber,
+        quoteDate,
+        validUntil,
+        paymentTerms,
+        items: draftQuoteItems.map(r => ({
+          description: r.description || 'Deliverable',
+          unit: r.unit || 'Nos',
+          qty: Number(r.qty) || 0,
+          unitPrice: Number(r.unitPrice) || 0
+        })),
+        subtotal: totals.subtotal,
+        discountType: totals.discountType,
+        discountValue: totals.discountInput,
+        taxRate: totals.taxRate,
+        grandTotal: totals.grandTotal,
+        notes,
+        submittedAt: targetStage === 'Quote Sent' ? new Date().toISOString() : (item.quote?.submittedAt || null)
+      };
+
+      const prevStage = item.stage;
+      item.stage = targetStage;
+
+      item.activities.unshift({
+        type: targetStage === 'Quote Sent' ? 'Quote Sent' : 'Quote Drafted',
+        text: `${targetStage === 'Quote Sent' ? 'Submitted' : 'Saved draft'} Quote #${quoteNumber} (${formatCurrency(totals.grandTotal)})${prevStage !== targetStage ? ` — moved to "${targetStage}"` : ''}.`,
+        timestamp: new Date().toISOString()
+      });
+
+      syncEnquiryToCloud(item);
+      const detailWasOpen = activeDetailId === item.id;
+      closeQuoteModal();
+      renderApp();
+
+      if (detailWasOpen) {
+        openDetailModal(item.id);
+      }
+
+      showToast(
+        targetStage === 'Quote Sent'
+          ? `Quote ${quoteNumber} saved & marked as Sent!`
+          : `Quote ${quoteNumber} saved as Draft`
+      );
+    };
+
+    window.printQuoteDocument = function() {
+      switchQuoteTab('preview');
+      setTimeout(() => {
+        window.print();
+      }, 100);
+    };
+
+    window.copyQuoteSummary = function() {
+      const item = enquiries.find(e => e.id === activeQuoteEnquiryId);
+      if (!item) return;
+      const totals = computeQuoteTotals();
+      const quoteNum = document.getElementById('qb-quoteNumber').value;
+      const validUntil = document.getElementById('qb-validUntil').value;
+
+      const lines = draftQuoteItems.map(r =>
+        `- ${r.description} (${r.qty} ${r.unit || 'Nos'} x ${formatCurrency(r.unitPrice, true)}): ${formatCurrency(r.qty * r.unitPrice, true)}`
+      ).join('\n');
+
+      const summaryText = `QUOTATION: ${quoteNum}
+From: ${appSettings.companyName}
+Client: ${item.clientName} (${item.company})
+Project: ${item.projectTitle}
+Valid Until: ${formatDate(validUntil)}
+
+LINE ITEMS:
+${lines}
+
+Subtotal: ${formatCurrency(totals.subtotal, true)}
+${totals.discountAmount > 0 ? `Discount: -${formatCurrency(totals.discountAmount, true)}\n` : ''}Tax/GST (${totals.taxRate}%): ${formatCurrency(totals.taxAmount, true)}
+GRAND TOTAL: ${formatCurrency(totals.grandTotal, true)}`;
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(summaryText).then(() => {
+          showToast('Quote summary copied to clipboard!', 'info');
+        }).catch(() => fallbackCopyText(summaryText));
+      } else {
+        fallbackCopyText(summaryText);
+      }
+    };
+
+    function fallbackCopyText(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+      showToast('Quote summary copied to clipboard!', 'info');
+    }
+
+    // =========================================================================
+    // HOSTING / FREE SUBDOMAIN MODAL & STANDALONE DOWNLOAD
+    // =========================================================================
+    window.openHostModal = function() {
+      document.getElementById('host-workspace-id').textContent = appId;
+      document.getElementById('host-modal').classList.remove('hidden');
+    };
+
+    window.closeHostModal = function() {
+      document.getElementById('host-modal').classList.add('hidden');
+    };
+
+    window.copyWorkspaceId = function() {
+      const idText = document.getElementById('host-workspace-id').textContent;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(idText).then(() => {
+          showToast('Workspace ID copied!', 'info');
+        }).catch(() => fallbackCopyText(idText));
+      } else {
+        fallbackCopyText(idText);
+      }
+    };
+
+    window.downloadStandaloneHTML = function() {
+      const fullHTML = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+      const blob = new Blob([fullHTML], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'index.html';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Downloaded index.html — drag its folder onto Netlify Drop!', 'success');
+    };
+
+    // =========================================================================
+    // DATA UTILITIES: JSON EXPORT, IMPORT & CLEAR ALL DATA
+    // =========================================================================
+    window.exportData = function() {
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        settings: appSettings,
+        enquiries
+      };
+      const dataStr = JSON.stringify(payload, null, 2);
+      const blob = new Blob([dataStr], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `quoteflow-backup-${new Date().toISOString().split('T')[0]}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Pipeline exported as JSON');
+    };
+
+    window.importData = function(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async function(e) {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          const importedList = Array.isArray(parsed) ? parsed : parsed.enquiries;
+          if (!Array.isArray(importedList)) {
+            throw new Error('Invalid format');
+          }
+          enquiries = importedList;
+          if (parsed.settings) {
+            appSettings = { ...DEFAULT_SETTINGS, ...parsed.settings };
+            document.getElementById('currency-select').value = appSettings.currency || 'INR';
+            await syncSettingsToCloud();
+          }
+          for (const item of enquiries) {
+            await syncEnquiryToCloud(item);
+          }
+          renderApp();
+          showToast(`Imported ${enquiries.length} enquiries successfully!`);
+        } catch (err) {
+          showToast('Invalid JSON backup file.', 'error');
+        }
+        event.target.value = '';
+      };
+      reader.readAsText(file);
+    };
+
+    window.openClearAllConfirmModal = function() {
+      openConfirmModal(
+        'Clear All Workspace Data',
+        'This will permanently delete all enquiries and quotes from your browser and cloud database so you can start completely fresh. Continue?',
+        async () => {
+          const oldIds = enquiries.map(e => e.id);
+          enquiries = [];
+          saveLocalBackup();
+          closeDetailModal();
+          renderApp();
+
+          for (const oldId of oldIds) {
+            await removeEnquiryFromCloud(oldId);
+          }
+          showToast('All records cleared. Workspace is clean!', 'info');
+        }
+      );
+    };
+
+    // Custom Confirmation Dialog Helpers
+    function openConfirmModal(title, message, onConfirmCallback) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      const execBtn = document.getElementById('confirm-execute-btn');
+      execBtn.onclick = () => {
+        closeConfirmModal();
+        onConfirmCallback();
+      };
+      document.getElementById('confirm-modal').classList.remove('hidden');
+    }
+
+    window.closeConfirmModal = function() {
+      document.getElementById('confirm-modal').classList.add('hidden');
+    };
+  </script>
+</body>
+</html>
